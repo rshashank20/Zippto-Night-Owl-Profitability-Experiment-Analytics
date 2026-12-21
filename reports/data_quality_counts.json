@@ -1,0 +1,182 @@
+{
+  "raw": {
+    "raw_rows": 340249,
+    "raw_status_counts": {
+      "DELIVERED": 321328,
+      "REFUNDED": 10128,
+      "CANCELLED": 8793
+    },
+    "raw_city_spellings": {
+      "Bengaluru": 80300,
+      "Mumbai": 72839,
+      "Gurugram": 42640,
+      "Hyderabad": 42111,
+      "Bombay": 15687,
+      "mumbai": 15577,
+      "bengaluru ": 11624,
+      "Bangalore": 11578,
+      "BLR": 11501,
+      "Gurgaon": 9228,
+      "gurugram": 9088,
+      "hyderabad ": 9041,
+      "Hyd": 9035
+    },
+    "source_system_counts": {
+      "app": 238025,
+      "legacy_pos": 102224
+    },
+    "utc_timestamp_rows": 102224,
+    "test_rows": 917,
+    "duplicate_order_id_extra_rows": 3702,
+    "exact_duplicate_rows": 1133,
+    "empty_cells_by_column": {
+      "order_id": 0,
+      "customer_id": 0,
+      "store_id": 0,
+      "rider_id": 0,
+      "city": 0,
+      "created_at": 0,
+      "source_system": 0,
+      "status": 0,
+      "gmv": 0,
+      "discount": 0,
+      "delivery_fee": 0,
+      "promo_code": 280899,
+      "promised_minutes": 0,
+      "delivered_minutes": 18921,
+      "is_test": 0
+    }
+  },
+  "timestamps": {
+    "utc_rows_converted": 102224,
+    "ist_rows_kept_as_is": 238025,
+    "utc_rows_by_source": {
+      "legacy_pos": 102224
+    },
+    "ist_range": [
+      "2026-08-03 06:00:31",
+      "2026-11-23 05:03:47"
+    ],
+    "unparseable_timestamps": 0
+  },
+  "cities": {
+    "rows_with_noncanonical_spelling": 102359,
+    "unmapped_city_rows": 0,
+    "canonical_city_counts_raw_stage": {
+      "Bengaluru": 115003,
+      "Mumbai": 104103,
+      "Gurugram": 60956,
+      "Hyderabad": 60187
+    }
+  },
+  "duplicates": {
+    "duplicate_groups": 3702,
+    "duplicate_extra_rows": 3702,
+    "groups_differing_by_field": {
+      "customer_id": 0,
+      "store_id": 0,
+      "rider_id": 0,
+      "status": 0,
+      "gmv": 0,
+      "discount": 0,
+      "delivery_fee": 0,
+      "promo_code": 0,
+      "promised_minutes": 0,
+      "delivered_minutes": 0,
+      "is_test": 0,
+      "created_at_ist": 0,
+      "city_clean": 0,
+      "city": 1794,
+      "source_system": 1547,
+      "created_at": 1547
+    },
+    "groups_differing_on_normalised_ist_timestamp": 0,
+    "groups_differing_on_canonical_city": 0
+  },
+  "dedupe": {
+    "rows_before_dedupe": 340249,
+    "rows_after_dedupe": 336547,
+    "rows_removed": 3702,
+    "status_after_dedupe": {
+      "DELIVERED": 317851,
+      "REFUNDED": 10005,
+      "CANCELLED": 8691
+    }
+  },
+  "test_orders": {
+    "test_rows_removed": 900,
+    "test_status_counts": {
+      "DELIVERED": 870,
+      "CANCELLED": 30
+    },
+    "test_customer_ids": [
+      "C_TEST_QA"
+    ],
+    "rows_after_test_removal": 335647
+  },
+  "refunds": {
+    "refund_rows": 10005,
+    "refunds_with_R_suffix": 10005,
+    "refunds_linked_to_delivered_original": 10005,
+    "refunds_same_customer_as_original": 10005,
+    "refunds_same_store_as_original": 10005,
+    "refunds_exceeding_original_gmv": 0,
+    "full_gmv_refunds": 66,
+    "partial_refunds": 9939,
+    "refunds_crossing_night_day_vs_original": 4303,
+    "refunds_crossing_launch_boundary_vs_original": 33,
+    "refund_gmv_total": -3374553.45
+  },
+  "referential_integrity": {
+    "customers": {
+      "dimension_rows": 42000,
+      "dimension_unique_keys": 42000,
+      "orphan_order_rows": 0
+    },
+    "stores": {
+      "dimension_rows": 28,
+      "dimension_unique_keys": 28,
+      "orphan_order_rows": 0
+    },
+    "riders": {
+      "dimension_rows": 240,
+      "dimension_unique_keys": 240,
+      "orphan_order_rows": 0
+    },
+    "experiment_assignment": {
+      "rows": 42000,
+      "unique_customers": 42000,
+      "group_counts": {
+        "free_delivery": 21098,
+        "control": 20902
+      },
+      "assigned_not_in_customers": 0,
+      "customers_not_assigned": 0
+    }
+  },
+  "final": {
+    "rows": 335647,
+    "status_counts": {
+      "DELIVERED": 316981,
+      "REFUNDED": 10005,
+      "CANCELLED": 8661
+    },
+    "delivered_orders": 316981,
+    "unique_order_ids": 335647,
+    "city_counts": {
+      "Bengaluru": 113433,
+      "Mumbai": 102716,
+      "Gurugram": 60086,
+      "Hyderabad": 59412
+    },
+    "delivered_gmv_total": 179631206.2,
+    "refund_gmv_total": -3374553.45,
+    "row_reconciliation": {
+      "raw_rows": 340249,
+      "minus_duplicate_rows": 3702,
+      "minus_test_rows": 900,
+      "equals_final_rows": 335647,
+      "balances": true
+    }
+  }
+}

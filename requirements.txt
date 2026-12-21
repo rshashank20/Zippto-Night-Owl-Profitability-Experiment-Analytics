@@ -1,0 +1,7 @@
+pandas
+pyarrow
+duckdb
+pytest
+nbformat
+nbconvert
+ipykernel
