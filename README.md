@@ -10,18 +10,32 @@ night delivery change behaviour?
   340,249 raw rows -> 335,647 cleaned rows (316,981 delivered,
   10,005 refund rows, 8,661 cancelled). See
   `reports/data_quality_audit.md`.
-- Later modules: unit economics, the 12 business questions, experiment
-  readout, dashboard, CFO memo.
+- **Module 2/3 (done): unit economics + 12 business questions** -
+  night contribution -Rs 21.52/order vs day +Rs 97.17/order since launch;
+  worst city Hyderabad (-Rs 52.14/night order). See
+  `reports/unit_economics.md` and `reports/business_answers.md`.
+- **Dashboard skeleton (done, not yet deployed):** `dashboard/app.py`
+  (Streamlit) over the committed order-level extract
+  `dashboard/data/orders_since_launch.csv.gz`.
+- Later modules: experiment readout, CFO memo, dashboard polish/deploy.
 
 ## Layout
 
 ```
 notebooks/01_data_audit.ipynb      exploration of every supplied file
 notebooks/02_data_cleaning.ipynb   pipeline run + audit trail
+notebooks/03_unit_economics.ipynb  margins + 12 answers + validation
+sql/01_analytical_views.sql        DuckDB views (one row per delivered order)
+sql/02_unit_economics.sql          margin, city, hourly, break-even queries
+sql/03_business_questions.sql      the 12 questions as executable SQL
 src/data_cleaning.py               cleaning pipeline (single source of truth)
-tests/test_data_cleaning.py        validation tests (pytest)
+src/build_analytics.py             runs SQL, writes reports + dashboard extract
+src/validate_answers.py            independent Pandas validation of SQL answers
+tests/                             validation tests (pytest)
+reports/unit_economics.md          margin analysis, waterfall, recommendation
+reports/business_answers.md        12 answers with exact SQL
 reports/data_quality_audit.md      audit table, schemas, limitations
-reports/data_quality_counts.json   machine-readable audit counts
+dashboard/app.py                   Streamlit dashboard (extract in dashboard/data/)
 data/raw/                          competition dataset (not committed)
 data/processed/clean_orders.parquet  cleaned output (not committed, ~15 MB)
 ```
@@ -33,21 +47,34 @@ data/processed/clean_orders.parquet  cleaned output (not committed, ~15 MB)
    cost_rider_by_hour.csv, cost_sheet.json).
 2. `pip install -r requirements.txt`
 3. `python src/data_cleaning.py` - writes the parquet + audit counts.
-4. `python -m pytest tests/ -q` - validation checks.
+4. `python src/build_analytics.py` - unit economics, 12 answers, extract.
+5. `python src/validate_answers.py` - Pandas-vs-SQL validation (26 checks).
+6. `python -m pytest tests/ -q` - validation checks.
+7. `streamlit run dashboard/app.py` - dashboard locally.
+
+## Deploy dashboard (Streamlit Community Cloud)
+
+1. Push this repo to GitHub (dashboard extract is committed; raw data and
+   parquet stay gitignored).
+2. share.streamlit.io -> New app -> this repo/branch ->
+   main file path `dashboard/app.py`.
+3. Deploy; the app reads only `dashboard/data/orders_since_launch.csv.gz`
+   and `requirements.txt`. No secrets needed.
 
 Raw data and the processed parquet are gitignored: the dataset belongs
 to the competition and the parquet is a large binary that the pipeline
 regenerates deterministically.
 
-## Dashboard data loading (planned)
+## Dashboard data loading
 
-The future Streamlit dashboard will not read `data/raw/` or the
-processed parquet from the repo (both gitignored). Instead, the
-dashboard module will generate small aggregated extracts (daily/hourly
-city-level metric tables as CSV) from the cleaned data with a script
-in `src/`, commit those extracts, and the app will load them. Anyone
-reproducing the full pipeline uses the competition dataset link plus
-`python src/data_cleaning.py`, then regenerates the extracts.
+The dashboard does not read `data/raw/` or the processed parquet (both
+gitignored). `src/build_analytics.py` generates an order-level extract
+(`dashboard/data/orders_since_launch.csv.gz`, ~4.8 MB, since-launch
+delivered orders with customer_id retained so distinct-customer metrics
+recalculate per filter), which is committed for deployment. Anyone
+reproducing the full pipeline uses the competition dataset plus
+`python src/data_cleaning.py` and `python src/build_analytics.py` to
+regenerate it.
 
 ## Definitions
 

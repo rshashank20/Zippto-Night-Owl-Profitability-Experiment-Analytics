@@ -1,0 +1,466 @@
+{
+  "reconciliation": [
+    {
+      "delivered_rows": 316981,
+      "contribution_rows": 316981,
+      "distinct_orders": 316981,
+      "store_nights": 896,
+      "zero_order_store_nights": 0,
+      "calendar_store_cost": "2060800.0",
+      "allocated_store_cost": "2060800.0",
+      "unallocated_store_cost": "0.0",
+      "allocated_on_orders": 2060799.9999999225
+    }
+  ],
+  "night_vs_day": [
+    {
+      "band": "night",
+      "orders": 29343,
+      "aov_gmv": 475.0759724636177,
+      "avg_discount": 10.840027945336212,
+      "avg_delivery_fee": 11.577718706335412,
+      "avg_net_revenue": 113.70962650035709,
+      "avg_rider_cost": 58.0,
+      "avg_packaging_cost": 7.0,
+      "avg_allocated_store_cost": 70.23140101557188,
+      "contribution_total_allocated_basis": -631513.4295999976,
+      "contribution_per_order": -21.521774515216496,
+      "contribution_per_order_refund_adj": -24.363325195106036
+    },
+    {
+      "band": "day",
+      "orders": 144383,
+      "aov_gmv": 575.3007707278479,
+      "avg_discount": 11.726497025273101,
+      "avg_delivery_fee": 15.0,
+      "avg_net_revenue": 138.98634021456502,
+      "avg_rider_cost": 34.81206236191241,
+      "avg_packaging_cost": 7.0,
+      "avg_allocated_store_cost": 0.0,
+      "contribution_total_allocated_basis": 14030313.759200132,
+      "contribution_per_order": 97.1742778526567,
+      "contribution_per_order_refund_adj": 94.88292634313018
+    }
+  ],
+  "by_city": [
+    {
+      "city": "Bengaluru",
+      "band": "night",
+      "orders": 10070,
+      "aov_gmv": 477.3213753723941,
+      "avg_net_revenue": 114.39267896722946,
+      "avg_rider_cost": 58.0,
+      "avg_allocated_store_cost": 51.16186693147767,
+      "contribution_per_order": -1.7691879642502548,
+      "contribution_total_allocated_basis": -17815.722800000065
+    },
+    {
+      "city": "Bengaluru",
+      "band": "day",
+      "orders": 48679,
+      "aov_gmv": 574.4222857905874,
+      "avg_net_revenue": 138.79887349781134,
+      "avg_rider_cost": 34.81464286447955,
+      "avg_allocated_store_cost": 0.0,
+      "contribution_per_order": 96.98423063333314,
+      "contribution_total_allocated_basis": 4721095.363000024
+    },
+    {
+      "city": "Gurugram",
+      "band": "night",
+      "orders": 5239,
+      "aov_gmv": 471.3912120633708,
+      "avg_net_revenue": 112.68468184768062,
+      "avg_rider_cost": 58.0,
+      "avg_allocated_store_cost": 98.33937774384265,
+      "contribution_per_order": -50.65469589616343,
+      "contribution_total_allocated_basis": -265379.9518000002
+    },
+    {
+      "city": "Gurugram",
+      "band": "day",
+      "orders": 25770,
+      "aov_gmv": 577.4950857586311,
+      "avg_net_revenue": 139.4357828560341,
+      "avg_rider_cost": 34.81055490880869,
+      "avg_allocated_store_cost": 0.0,
+      "contribution_per_order": 97.62522794722463,
+      "contribution_total_allocated_basis": 2515802.1241999785
+    },
+    {
+      "city": "Hyderabad",
+      "band": "night",
+      "orders": 5061,
+      "aov_gmv": 478.2115787393791,
+      "avg_net_revenue": 114.65497443193073,
+      "avg_rider_cost": 58.0,
+      "avg_allocated_store_cost": 101.79806362378777,
+      "contribution_per_order": -52.143089191859254,
+      "contribution_total_allocated_basis": -263896.17439999967
+    },
+    {
+      "city": "Hyderabad",
+      "band": "day",
+      "orders": 25581,
+      "aov_gmv": 575.1452648450049,
+      "avg_net_revenue": 138.93585110824304,
+      "avg_rider_cost": 34.79934326257769,
+      "avg_allocated_store_cost": 0.0,
+      "contribution_per_order": 97.13650784566605,
+      "contribution_total_allocated_basis": 2484849.007199983
+    },
+    {
+      "city": "Mumbai",
+      "band": "night",
+      "orders": 8973,
+      "aov_gmv": 472.9388888888879,
+      "avg_net_revenue": 113.00829370333227,
+      "avg_rider_cost": 58.0,
+      "avg_allocated_store_cost": 57.41669452802657,
+      "contribution_per_order": -9.40840082469631,
+      "contribution_total_allocated_basis": -84421.58059999999
+    },
+    {
+      "city": "Mumbai",
+      "band": "day",
+      "orders": 44353,
+      "aov_gmv": 575.0796868306526,
+      "avg_net_revenue": 138.96007631501837,
+      "avg_rider_cost": 34.81744188668185,
+      "avg_allocated_store_cost": 0.0,
+      "contribution_per_order": 97.1426344283365,
+      "contribution_total_allocated_basis": 4308567.264800009
+    }
+  ],
+  "hourly": [
+    {
+      "hour_ist": 0,
+      "band": "night",
+      "orders": 12281,
+      "aov_gmv": 475.64272046250244,
+      "avg_delivery_fee": 11.562576337431805,
+      "avg_net_revenue": 113.85250463317338,
+      "rider_cost": 58.0,
+      "contribution_per_order_allocated_basis": -21.239834160752874
+    },
+    {
+      "hour_ist": 1,
+      "band": "night",
+      "orders": 8796,
+      "aov_gmv": 473.462856980447,
+      "avg_delivery_fee": 11.439859026830378,
+      "avg_net_revenue": 113.19610361527998,
+      "rider_cost": 58.0,
+      "contribution_per_order_allocated_basis": -21.842706692607255
+    },
+    {
+      "hour_ist": 2,
+      "band": "night",
+      "orders": 5303,
+      "aov_gmv": 475.1146087120492,
+      "avg_delivery_fee": 11.832924759570055,
+      "avg_net_revenue": 113.93275670375219,
+      "rider_cost": 58.0,
+      "contribution_per_order_allocated_basis": -21.552951956595265
+    },
+    {
+      "hour_ist": 3,
+      "band": "night",
+      "orders": 2963,
+      "aov_gmv": 477.4464900438752,
+      "avg_delivery_fee": 11.592980087748904,
+      "avg_net_revenue": 114.24253283833957,
+      "rider_cost": 58.0,
+      "contribution_per_order_allocated_basis": -21.681833944582444
+    },
+    {
+      "hour_ist": 6,
+      "band": "day",
+      "orders": 1407,
+      "aov_gmv": 579.6094100923963,
+      "avg_delivery_fee": 15.0,
+      "avg_net_revenue": 139.62621293532325,
+      "rider_cost": 34.0,
+      "contribution_per_order_allocated_basis": 98.6262129353232
+    },
+    {
+      "hour_ist": 7,
+      "band": "day",
+      "orders": 2922,
+      "aov_gmv": 576.1640417522244,
+      "avg_delivery_fee": 15.0,
+      "avg_net_revenue": 139.357115674196,
+      "rider_cost": 34.0,
+      "contribution_per_order_allocated_basis": 98.35711567419582
+    },
+    {
+      "hour_ist": 8,
+      "band": "day",
+      "orders": 4297,
+      "aov_gmv": 571.278924831277,
+      "avg_delivery_fee": 15.0,
+      "avg_net_revenue": 138.02846195019757,
+      "rider_cost": 34.0,
+      "contribution_per_order_allocated_basis": 97.02846195019808
+    },
+    {
+      "hour_ist": 9,
+      "band": "day",
+      "orders": 5903,
+      "aov_gmv": 572.8791733017124,
+      "avg_delivery_fee": 15.0,
+      "avg_net_revenue": 138.52065400643733,
+      "rider_cost": 34.0,
+      "contribution_per_order_allocated_basis": 97.52065400643738
+    },
+    {
+      "hour_ist": 10,
+      "band": "day",
+      "orders": 7253,
+      "aov_gmv": 573.926511788226,
+      "avg_delivery_fee": 15.0,
+      "avg_net_revenue": 138.6922339997246,
+      "rider_cost": 34.0,
+      "contribution_per_order_allocated_basis": 97.69223399972427
+    },
+    {
+      "hour_ist": 11,
+      "band": "day",
+      "orders": 8763,
+      "aov_gmv": 572.8268869108739,
+      "avg_delivery_fee": 15.0,
+      "avg_net_revenue": 138.48821782494585,
+      "rider_cost": 34.0,
+      "contribution_per_order_allocated_basis": 97.48821782494574
+    },
+    {
+      "hour_ist": 12,
+      "band": "day",
+      "orders": 8742,
+      "aov_gmv": 581.4935495310015,
+      "avg_delivery_fee": 15.0,
+      "avg_net_revenue": 140.32494481811912,
+      "rider_cost": 34.0,
+      "contribution_per_order_allocated_basis": 99.32494481811933
+    },
+    {
+      "hour_ist": 13,
+      "band": "day",
+      "orders": 7191,
+      "aov_gmv": 579.6861563064934,
+      "avg_delivery_fee": 15.0,
+      "avg_net_revenue": 139.9557805034072,
+      "rider_cost": 34.0,
+      "contribution_per_order_allocated_basis": 98.9557805034072
+    },
+    {
+      "hour_ist": 14,
+      "band": "day",
+      "orders": 7345,
+      "aov_gmv": 579.1934118447925,
+      "avg_delivery_fee": 15.0,
+      "avg_net_revenue": 139.88493582028605,
+      "rider_cost": 34.0,
+      "contribution_per_order_allocated_basis": 98.88493582028593
+    },
+    {
+      "hour_ist": 15,
+      "band": "day",
+      "orders": 7226,
+      "aov_gmv": 577.1485275394426,
+      "avg_delivery_fee": 15.0,
+      "avg_net_revenue": 139.25556158317218,
+      "rider_cost": 34.0,
+      "contribution_per_order_allocated_basis": 98.2555615831721
+    },
+    {
+      "hour_ist": 16,
+      "band": "day",
+      "orders": 8931,
+      "aov_gmv": 578.986502071435,
+      "avg_delivery_fee": 15.0,
+      "avg_net_revenue": 139.89041905721626,
+      "rider_cost": 34.0,
+      "contribution_per_order_allocated_basis": 98.8904190572166
+    },
+    {
+      "hour_ist": 17,
+      "band": "day",
+      "orders": 10199,
+      "aov_gmv": 569.0561221688389,
+      "avg_delivery_fee": 15.0,
+      "avg_net_revenue": 137.61847673301307,
+      "rider_cost": 34.0,
+      "contribution_per_order_allocated_basis": 96.61847673301307
+    },
+    {
+      "hour_ist": 18,
+      "band": "day",
+      "orders": 11572,
+      "aov_gmv": 570.1301529554104,
+      "avg_delivery_fee": 15.0,
+      "avg_net_revenue": 137.7861190114064,
+      "rider_cost": 34.0,
+      "contribution_per_order_allocated_basis": 96.78611901140708
+    },
+    {
+      "hour_ist": 19,
+      "band": "day",
+      "orders": 13255,
+      "aov_gmv": 574.2260912863092,
+      "avg_delivery_fee": 15.0,
+      "avg_net_revenue": 138.78976398340242,
+      "rider_cost": 34.0,
+      "contribution_per_order_allocated_basis": 97.78976398340241
+    },
+    {
+      "hour_ist": 20,
+      "band": "day",
+      "orders": 13008,
+      "aov_gmv": 575.6895940959394,
+      "avg_delivery_fee": 15.0,
+      "avg_net_revenue": 139.04115853321068,
+      "rider_cost": 34.0,
+      "contribution_per_order_allocated_basis": 98.04115853321012
+    },
+    {
+      "hour_ist": 21,
+      "band": "day",
+      "orders": 11713,
+      "aov_gmv": 577.3669521045007,
+      "avg_delivery_fee": 15.0,
+      "avg_net_revenue": 139.43762011440248,
+      "rider_cost": 34.0,
+      "contribution_per_order_allocated_basis": 98.43762011440275
+    },
+    {
+      "hour_ist": 22,
+      "band": "day",
+      "orders": 8833,
+      "aov_gmv": 573.4259073927317,
+      "avg_delivery_fee": 15.0,
+      "avg_net_revenue": 138.63034146948925,
+      "rider_cost": 42.0,
+      "contribution_per_order_allocated_basis": 89.63034146948945
+    },
+    {
+      "hour_ist": 23,
+      "band": "day",
+      "orders": 5823,
+      "aov_gmv": 578.5937283187369,
+      "avg_delivery_fee": 15.0,
+      "avg_net_revenue": 139.61784351708675,
+      "rider_cost": 42.0,
+      "contribution_per_order_allocated_basis": 90.61784351708772
+    }
+  ],
+  "waterfall_night_vs_day": [
+    {
+      "band": "night",
+      "goods_margin_on_gmv": 104.5167139419956,
+      "discount_drag": -2.384806147973965,
+      "delivery_fee": 11.577718706335412,
+      "rider": -58.0,
+      "packaging": -7.0,
+      "allocated_store": -70.23140101557188,
+      "unallocated_store_per_order": 0.0,
+      "contribution_per_order": -21.521774515216496
+    },
+    {
+      "band": "day",
+      "goods_margin_on_gmv": 126.56616956012664,
+      "discount_drag": -2.579829345560069,
+      "delivery_fee": 15.0,
+      "rider": -34.81206236191241,
+      "packaging": -7.0,
+      "allocated_store": 0.0,
+      "unallocated_store_per_order": 0.0,
+      "contribution_per_order": 97.1742778526567
+    }
+  ],
+  "break_even": [
+    {
+      "city": "ALL",
+      "orders": 29343,
+      "pre_store_per_order": 48.70962650035792,
+      "break_even_orders_per_store_night": 47.21859240663854,
+      "actual_orders_per_store_night_city_basis": 32.74888392857143
+    },
+    {
+      "city": "Bengaluru",
+      "orders": 10070,
+      "pre_store_per_order": 49.39267896722939,
+      "break_even_orders_per_store_night": 46.56560543164672,
+      "actual_orders_per_store_night_city_basis": 44.955357142857146
+    },
+    {
+      "city": "Gurugram",
+      "orders": 5239,
+      "pre_store_per_order": 47.68468184768078,
+      "break_even_orders_per_store_night": 48.23351883413822,
+      "actual_orders_per_store_night_city_basis": 23.388392857142858
+    },
+    {
+      "city": "Hyderabad",
+      "orders": 5061,
+      "pre_store_per_order": 49.65497443193045,
+      "break_even_orders_per_store_night": 46.3196291270466,
+      "actual_orders_per_store_night_city_basis": 22.59375
+    },
+    {
+      "city": "Mumbai",
+      "orders": 8973,
+      "pre_store_per_order": 48.00829370333216,
+      "break_even_orders_per_store_night": 47.90838879242154,
+      "actual_orders_per_store_night_city_basis": 40.058035714285715
+    }
+  ],
+  "fixed_vs_variable": [
+    {
+      "night_net_revenue": 3336581.570399978,
+      "night_rider_variable": 1701894.0,
+      "night_packaging_variable": "205401.0",
+      "night_store_fixed": "2060800.0",
+      "pre_store_contribution": 1429286.5704000024,
+      "night_contribution_total": -631513.4295999976
+    }
+  ],
+  "store_night_distribution": [
+    {
+      "city": "Bengaluru",
+      "store_nights": 224,
+      "zero_order": 0,
+      "min_orders": 24,
+      "avg_orders": 44.955357142857146,
+      "max_orders": 66,
+      "store_cost_total": "515200.0"
+    },
+    {
+      "city": "Gurugram",
+      "store_nights": 224,
+      "zero_order": 0,
+      "min_orders": 10,
+      "avg_orders": 23.388392857142858,
+      "max_orders": 35,
+      "store_cost_total": "515200.0"
+    },
+    {
+      "city": "Hyderabad",
+      "store_nights": 224,
+      "zero_order": 0,
+      "min_orders": 12,
+      "avg_orders": 22.59375,
+      "max_orders": 34,
+      "store_cost_total": "515200.0"
+    },
+    {
+      "city": "Mumbai",
+      "store_nights": 224,
+      "zero_order": 0,
+      "min_orders": 21,
+      "avg_orders": 40.058035714285715,
+      "max_orders": 61,
+      "store_cost_total": "515200.0"
+    }
+  ]
+}
