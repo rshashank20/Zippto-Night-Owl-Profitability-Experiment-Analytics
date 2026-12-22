@@ -14,10 +14,12 @@ night delivery change behaviour?
   night contribution -Rs 21.52/order vs day +Rs 97.17/order since launch;
   worst city Hyderabad (-Rs 52.14/night order). See
   `reports/unit_economics.md` and `reports/business_answers.md`.
-- **Dashboard skeleton (done, not yet deployed):** `dashboard/app.py`
-  (Streamlit) over the committed order-level extract
-  `dashboard/data/orders_since_launch.csv.gz`.
-- Later modules: experiment readout, CFO memo, dashboard polish/deploy.
+- **Dashboard (live):** `dashboard/app.py` (Streamlit + Plotly, native
+  light/dark themes) with Executive Overview, Unit Economics, City
+  Analysis and Demand & Customer Behaviour tabs over the committed
+  order-level extract parts in `dashboard/data/`.
+  https://zippto-night-owl-profitability-experiment.streamlit.app/
+- Later modules: experiment readout, CFO memo.
 
 ## Layout
 
@@ -58,7 +60,7 @@ data/processed/clean_orders.parquet  cleaned output (not committed, ~15 MB)
    parquet stay gitignored).
 2. share.streamlit.io -> New app -> this repo/branch ->
    main file path `dashboard/app.py`.
-3. Deploy; the app reads only `dashboard/data/orders_since_launch.csv.gz`
+3. Deploy; the app reads only the `dashboard/data/orders_since_launch_part*.csv` extract parts
    and `requirements.txt`. No secrets needed.
 
 Raw data and the processed parquet are gitignored: the dataset belongs
@@ -69,9 +71,12 @@ regenerates deterministically.
 
 The dashboard does not read `data/raw/` or the processed parquet (both
 gitignored). `src/build_analytics.py` generates an order-level extract
-(`dashboard/data/orders_since_launch.csv.gz`, ~4.8 MB, since-launch
-delivered orders with customer_id retained so distinct-customer metrics
-recalculate per filter), which is committed for deployment. Anyone
+(full `orders_since_launch.csv.gz` locally, plus compact coded
+`orders_since_launch_part1-6.csv` parts that the deployed dashboard
+reads; since-launch delivered orders with customer_id retained so
+distinct-customer metrics recalculate per filter), committed for
+deployment. Categorical codes and derived fields are documented in
+`src/build_analytics.py` and `dashboard/app.py`. Anyone
 reproducing the full pipeline uses the competition dataset plus
 `python src/data_cleaning.py` and `python src/build_analytics.py` to
 regenerate it.

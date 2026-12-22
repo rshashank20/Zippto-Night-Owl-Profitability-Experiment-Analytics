@@ -126,3 +126,35 @@ def test_dashboard_repeat_rate_filter_context():
     assert repeat_rate(toy) == pytest.approx(50.0)
     assert repeat_rate(toy[toy.band == "day"]) == pytest.approx(0.0)
     assert night_repeat_rate(toy) == pytest.approx(0.0)
+
+
+def test_dashboard_extract_parts_and_metrics():
+    """Committed split extract reproduces headline dashboard numbers."""
+    import glob
+
+    import pandas as pd
+    sys.path.insert(0, str(ROOT / "dashboard"))
+    from metrics import (break_even, indian_group, inr_compact,
+                         night_repeat_rate, refund_rate)
+    parts = sorted(glob.glob(
+        str(ROOT / "dashboard/data/orders_since_launch_part*.csv")))
+    assert len(parts) == 6
+    for part in parts:  # each part small enough to push individually
+        assert Path(part).stat().st_size < 1_800_000
+    df = pd.concat([pd.read_csv(p) for p in parts], ignore_index=True)
+    assert len(df) == 173726
+    df["band"] = df["band"].map({1: "night", 0: "day"})
+    df["contribution"] = (df.net_revenue - df.rider_cost - 7
+                          - df.allocated_store_cost)
+    night, day = df[df.band == "night"], df[df.band == "day"]
+    assert night.contribution.mean() == pytest.approx(-21.52, abs=0.01)
+    assert day.contribution.mean() == pytest.approx(97.17, abs=0.01)
+    assert night_repeat_rate(df) == pytest.approx(85.72, abs=0.01)
+    assert refund_rate(night) == pytest.approx(2.72, abs=0.01)
+    assert refund_rate(day) == pytest.approx(1.81, abs=0.01)
+    be = break_even(night, 56, 16)
+    assert be["actual"] == pytest.approx(32.7, abs=0.1)
+    assert be["break_even"] == pytest.approx(47.2, abs=0.2)
+    assert inr_compact(97_003_805) == "₹9.70 Cr"
+    assert inr_compact(-631_513) == "-₹6.32 L"
+    assert indian_group(173726) == "1,73,726"

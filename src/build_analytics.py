@@ -6,8 +6,10 @@ sql/02_unit_economics.sql and sql/03_business_questions.sql, and writes:
 - reports/unit_economics_counts.json   headline margin numbers
 - reports/business_answers.json        machine-readable 12 answers
 - reports/business_answers.md          answer table with exact SQL
-- dashboard/data/orders_since_launch.csv.gz  order-level extract for the
-  Streamlit dashboard (since-launch delivered orders, one row per order,
+- dashboard/data/orders_since_launch.csv.gz  full order-level extract
+- dashboard/data/orders_since_launch_part*.csv  compact coded extract the
+  deployed dashboard reads (split so each part stays small enough to push;
+  categoricals coded, date as days since 2026-09-28, money rounded to 2dp;
   customer_id retained so distinct-customer metrics recalculate per filter)
 
 Primary margin = exact cost-sheet formula. Refund adjustment is reported
@@ -146,6 +148,40 @@ def main():
             ORDER BY created_at_ist
         ) TO '{extract}' (HEADER, COMPRESSION gzip)
     """)
+    # Compact coded extract for the deployed dashboard, split into parts.
+    # Codes: city 0 Bengaluru 1 Gurugram 2 Hyderabad 3 Mumbai;
+    # band 1 night 0 day; experiment_group 1 free_delivery 0 control.
+    # date_offset = days since launch (2026-09-28); week and day-of-week
+    # are derived in the app. contribution = net_revenue - rider_cost
+    # - 7 packaging - allocated_store_cost (derived in the app).
+    import glob
+    import os as _os
+    for stale in glob.glob(str(ROOT / "dashboard/data/orders_since_launch_part*.csv")):
+        _os.remove(stale)
+    compact = con.execute("""
+        SELECT CAST(substr(customer_id, 2) AS INTEGER) AS customer_id,
+               CASE city WHEN 'Bengaluru' THEN 0 WHEN 'Gurugram' THEN 1
+                         WHEN 'Hyderabad' THEN 2 ELSE 3 END AS city,
+               CAST(order_date - DATE '2026-09-28' AS INTEGER) AS date_offset,
+               hour_ist,
+               CASE WHEN band = 'night' THEN 1 ELSE 0 END AS band,
+               CASE WHEN experiment_group = 'free_delivery'
+                    THEN 1 ELSE 0 END AS experiment_group,
+               ROUND(gmv, 2) AS gmv,
+               ROUND(net_revenue, 2) AS net_revenue,
+               CAST(rider_cost AS INTEGER) AS rider_cost,
+               ROUND(allocated_store_cost, 2) AS allocated_store_cost,
+               ROUND(refund_gmv, 2) AS refund_gmv,
+               CASE WHEN on_time THEN 1 ELSE 0 END AS on_time
+        FROM order_contribution WHERE since_launch
+        ORDER BY created_at_ist
+    """).fetchdf()
+    n_parts = 6
+    for i in range(n_parts):
+        part = compact.iloc[i::n_parts]
+        part.to_csv(
+            ROOT / f"dashboard/data/orders_since_launch_part{i + 1}.csv",
+            index=False)
     n = con.execute(
         "SELECT COUNT(*) FROM order_contribution WHERE since_launch"
     ).fetchone()[0]
