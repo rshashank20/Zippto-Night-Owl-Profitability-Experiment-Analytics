@@ -48,3 +48,39 @@ Decisions where the analysis, not the brief, determined the treatment:
    (d) Q12 orders per assigned user was displayed at 2dp (0.75/0.65),
    hiding the lift's basis; the generated report now shows 4dp
    (0.7467/0.6501).
+
+8. **Module 4 primary outcome excludes allocated fixed store cost.**
+   The waiver does not cause the Rs 2,300/store-night cost, so the
+   primary outcome is variable contribution per assigned customer;
+   accounting contribution (with allocation) is reported alongside.
+   Allocation spreads one fixed total over orders, so the group that
+   orders more mechanically bears more of it - treating that as a
+   waiver cost would double-count a sunk shared cost.
+9. **Demand lift is repeat frequency, not new buyers, and it decays.**
+   Overall night conversion does not differ significantly between
+   groups while orders per assigned customer rise, and the weekly
+   effect falls to about zero by week 8 (treatment-by-week interaction
+   with customer-clustered SEs). Reporting only the pooled +14.85%
+   lift would have hidden both facts; the novelty verdict rests on the
+   interaction test, not on weekly significance flips.
+10. **Balance judged by SMD, not p-values.** Two pre-launch covariates
+    are nominally significant (pre-launch conversion, tenure) at
+    n=42,000, but every |SMD| is <= 0.031, so no adjustment was made;
+    claiming imbalance from p alone - or perfect randomisation from
+    p > 0.05 - would both mislead.
+11. **Module 4 audit corrections (independent review).** (a) Combined
+    day+night variable contribution per assigned customer was added as
+    an exploratory secondary (excluding allocated fixed store costs);
+    the daytime estimate is positive but uncertain, so earlier wording
+    implying a zero daytime effect was replaced — a partial offset cannot
+    be ruled out, while the combined variable estimate remains
+    negative. (b) The novelty claim was narrowed: the interaction test
+    shows a declining treatment effect and week 8 is statistically
+    indistinguishable from zero; that does not prove a novelty
+    mechanism or permanent disappearance. (c) The primary outcome is
+    now called the "selected" primary outcome, since it was not
+    documented in advance. (d) Relative lifts are shown where the
+    control baseline is positive and material (including the primary
+    outcome) and suppressed only for negative/near-zero bases; Holm
+    adjustment was recalculated including the new secondary, with
+    adjusted and unadjusted significance distinguished throughout.

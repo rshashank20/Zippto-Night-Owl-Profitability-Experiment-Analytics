@@ -19,7 +19,11 @@ night delivery change behaviour?
   Analysis and Demand & Customer Behaviour tabs over the committed
   order-level extract parts in `dashboard/data/`.
   https://zippto-night-owl-profitability-experiment.streamlit.app/
-- Later modules: experiment readout, CFO memo.
+- **Module 4 (done): experiment analysis** - free night delivery lifts
+  night orders/assigned customer but variable contribution per assigned
+  customer falls; the demand effect declines over 8 weeks and is indistinguishable from zero by week 8, while combined day+night variable contribution also falls. See
+  `reports/experiment_analysis.md`.
+- Later modules: CFO memo.
 
 ## Layout
 
@@ -27,16 +31,22 @@ night delivery change behaviour?
 notebooks/01_data_audit.ipynb      exploration of every supplied file
 notebooks/02_data_cleaning.ipynb   pipeline run + audit trail
 notebooks/03_unit_economics.ipynb  margins + 12 answers + validation
+notebooks/04_experiment_analysis.ipynb  experiment readout (ITT, customer-level)
 sql/01_analytical_views.sql        DuckDB views (one row per delivered order)
 sql/02_unit_economics.sql          margin, city, hourly, break-even queries
 sql/03_business_questions.sql      the 12 questions as executable SQL
+sql/04_experiment_analysis.sql     customer-level experiment views (ITT)
 src/data_cleaning.py               cleaning pipeline (single source of truth)
 src/build_analytics.py             runs SQL, writes reports + dashboard extract
 src/validate_answers.py            independent Pandas validation of SQL answers
+src/experiment_analysis.py         Module 4 statistics + figures + report
+src/validate_experiment.py         independent Pandas validation of Module 4
 tests/                             validation tests (pytest)
 reports/unit_economics.md          margin analysis, waterfall, recommendation
 reports/business_answers.md        12 answers with exact SQL
 reports/data_quality_audit.md      audit table, schemas, limitations
+reports/experiment_analysis.md     Module 4 readout, scorecard, recommendation
+reports/figures/                   Module 4 charts (CI, novelty, economics)
 dashboard/app.py                   Streamlit dashboard (extract in dashboard/data/)
 data/raw/                          competition dataset (not committed)
 data/processed/clean_orders.parquet  cleaned output (not committed, ~15 MB)
@@ -51,6 +61,8 @@ data/processed/clean_orders.parquet  cleaned output (not committed, ~15 MB)
 3. `python src/data_cleaning.py` - writes the parquet + audit counts.
 4. `python src/build_analytics.py` - unit economics, 12 answers, extract.
 5. `python src/validate_answers.py` - Pandas-vs-SQL validation (26 checks).
+   `python src/experiment_analysis.py` - Module 4 results/figures/report;
+   `python src/validate_experiment.py` - independent Module 4 validation.
 6. `python -m pytest tests/ -q` - validation checks.
 7. `streamlit run dashboard/app.py` - dashboard locally.
 

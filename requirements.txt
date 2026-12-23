@@ -7,3 +7,5 @@ nbconvert
 ipykernel
 streamlit
 plotly
+scipy
+matplotlib
