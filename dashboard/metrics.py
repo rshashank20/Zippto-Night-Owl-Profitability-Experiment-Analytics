@@ -82,3 +82,42 @@ def indian_group(x, decimals=0):
             parts.insert(0, head)
         whole = ",".join(parts + [tail])
     return whole + (f".{frac}" if frac else "")
+
+
+def observed_orders_per_store_night(night_orders, n_calendar_nights,
+                                    n_night_stores):
+    """Night orders / complete store-night calendar in scope.
+
+    Denominator includes zero-order store-nights: calendar nights in the
+    selected week range x night-enabled stores in selected cities.
+    """
+    denom = n_calendar_nights * n_night_stores
+    return float(night_orders / denom) if denom else 0.0
+
+
+def simulator_defaults(night_frame, n_calendar_nights, n_night_stores):
+    """Observed night averages for simulator defaults (actual extract
+    discount/delivery_fee; no estimates)."""
+    if night_frame.empty:
+        return {"sim_aov": 0.0, "sim_discount": 0.0, "sim_fee": 0.0,
+                "sim_rider": 58.0, "sim_orders": 0.1,
+                "sim_fixed": STORE_NIGHT_COST}
+    return {
+        "sim_aov": float(night_frame.gmv.mean()),
+        "sim_discount": float(night_frame.discount.mean()),
+        "sim_fee": float(night_frame.delivery_fee.mean()),
+        "sim_rider": float(night_frame.rider_cost.mean()),
+        "sim_orders": observed_orders_per_store_night(
+            len(night_frame), n_calendar_nights, n_night_stores),
+        "sim_fixed": STORE_NIGHT_COST,
+    }
+
+
+def simulate_contribution(aov, discount, fee, rider, orders_per_store_night,
+                          fixed_store_cost):
+    """Simulated contribution/order + break-even volume (or None)."""
+    var = 0.22 * (aov - discount) + fee - rider - PACKAGING_COST
+    contrib = var - (fixed_store_cost / orders_per_store_night
+                     if orders_per_store_night else 0.0)
+    be = fixed_store_cost / var if var > 0 else None
+    return contrib, be

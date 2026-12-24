@@ -168,11 +168,14 @@ def main():
                CASE WHEN experiment_group = 'free_delivery'
                     THEN 1 ELSE 0 END AS experiment_group,
                ROUND(gmv, 2) AS gmv,
+               ROUND(discount, 2) AS discount,
+               ROUND(delivery_fee, 2) AS delivery_fee,
                ROUND(net_revenue, 2) AS net_revenue,
                CAST(rider_cost AS INTEGER) AS rider_cost,
                ROUND(allocated_store_cost, 2) AS allocated_store_cost,
                ROUND(refund_gmv, 2) AS refund_gmv,
-               CASE WHEN on_time THEN 1 ELSE 0 END AS on_time
+               CASE WHEN on_time THEN 1 ELSE 0 END AS on_time,
+               store_id
         FROM order_contribution WHERE since_launch
         ORDER BY created_at_ist
     """).fetchdf()

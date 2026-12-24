@@ -14,6 +14,7 @@ Run locally:  streamlit run dashboard/app.py
 Deploy: Streamlit Community Cloud, main file dashboard/app.py.
 """
 
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -23,7 +24,8 @@ import streamlit as st
 
 from metrics import (NIGHT_STORES_PER_CITY, PACKAGING_COST, break_even,
                      indian_group, inr_compact, night_repeat_rate,
-                     refund_rate, repeat_rate)
+                     refund_rate, repeat_rate, simulate_contribution,
+                     simulator_defaults)
 
 DATA_DIR = Path(__file__).parent / "data"
 LAUNCH = pd.Timestamp("2026-09-28")
@@ -68,6 +70,11 @@ st.markdown("""
 .chart-title {font-size:0.98rem; font-weight:600; margin-bottom:0.1rem;}
 .chart-sub {font-size:0.78rem; opacity:0.65; margin-bottom:0.3rem;}
 div[data-testid="stTabs"] button {font-size:0.95rem;}
+.verdict {border:1px solid var(--kpi-border); border-left:5px solid #f43f5e;
+  border-radius:14px; background:var(--kpi-bg);
+  padding:0.95rem 1.1rem; margin:0.4rem 0 1rem;}
+.verdict-main {font-size:1.18rem; font-weight:700; line-height:1.35;}
+.verdict-sub {font-size:0.85rem; opacity:0.75; margin-top:0.3rem;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -113,6 +120,17 @@ def load():
     return df
 
 
+@st.cache_data
+def load_experiment():
+    """Module 4 readout extract (generated, never recomputed here).
+
+    Built by src/build_dashboard_experiment_extract.py from
+    reports/experiment_results.json; see reports/experiment_analysis.md
+    for methodology.
+    """
+    return json.loads((DATA_DIR / "experiment_results.json").read_text())
+
+
 def kpi_cards(cards):
     """cards: (icon, label, value, context, tone) tone in pos/neg/None."""
     html = ['<div class="kpi-grid">']
@@ -155,21 +173,36 @@ st.caption("Profitability & growth intelligence · since launch "
            "= 22%×(GMV−discount) + delivery fee − rider − packaging − "
            "allocated night store cost")
 
+def _reset_filters():
+    st.session_state["flt_cities"] = CITIES
+    st.session_state["flt_bands"] = ["night", "day"]
+    st.session_state["flt_groups"] = ["control", "free_delivery"]
+    st.session_state["flt_weeks"] = (0, len(weeks_all) - 1)
+
+
+weeks_all = sorted(df.week_start.unique())
 with st.container(border=True):
-    fc = st.columns([1.3, 1, 1.3, 1.4])
-    cities = fc[0].multiselect("City", CITIES, default=CITIES)
+    fc = st.columns([2.9, 0.9, 1.3, 1.1, 0.75])
+    cities = fc[0].multiselect("City", CITIES, default=CITIES,
+                               key="flt_cities")
     bands = fc[1].multiselect("Day / night", ["night", "day"],
                               default=["night", "day"],
-                              format_func=str.title)
+                              format_func=str.title, key="flt_bands")
     groups = fc[2].multiselect(
         "Experiment group", ["control", "free_delivery"],
         default=["control", "free_delivery"],
-        format_func=lambda g: g.replace("_", " ").title())
-    weeks = sorted(df.week_start.unique())
+        format_func=lambda g: g.replace("_", " ").title(),
+        key="flt_groups")
+    weeks = weeks_all
     week_labels = [pd.Timestamp(w).strftime("%d %b") for w in weeks]
     wi = fc[3].select_slider("Week starting", options=range(len(weeks)),
                              value=(0, len(weeks) - 1),
-                             format_func=lambda i: week_labels[i])
+                             format_func=lambda i: week_labels[i],
+                             key="flt_weeks")
+    fc[4].markdown("<div style='height:1.7rem'></div>",
+                   unsafe_allow_html=True)
+    fc[4].button("Reset all filters", on_click=_reset_filters,
+                 width="stretch")
 week_lo, week_hi = weeks[wi[0]], weeks[wi[1]]
 
 # Scope note: night/day split KPIs and break-even ignore the day/night
@@ -178,455 +211,969 @@ week_lo, week_hi = weeks[wi[0]], weeks[wi[1]]
 base = df[df.city.isin(cities) & df.experiment_group.isin(groups)
           & (df.week_start >= week_lo) & (df.week_start <= week_hi)]
 f = base[base.band.isin(bands)]
-if f.empty or base.empty:
-    st.warning("No orders match these filters.")
-    st.stop()
+has_data = not (f.empty or base.empty)
+if not has_data:
+    st.warning("No orders match these filters — use Reset all filters "
+               "above. The Experiment Analysis tab (fixed "
+               "intention-to-treat scope) and methodology remain "
+               "available below.")
 
 night = base[base.band == "night"]
 day = base[base.band == "day"]
-n_nights = int((week_hi - week_lo).days) + 7  # days covered by week range
-# Exact nights in range: launch window is 28 Sep–22 Nov (56 nights);
-# week buckets align to Mondays, so count dates in selected weeks.
-n_nights = int(base.order_date.nunique()) if len(base) else 0
+# Complete store-night calendar for selected week scope: each selected
+# week bucket is 7 nights (launch 28 Sep 2026 is a Monday; full range
+# = 8 weeks = 56 nights), including any zero-order store-nights.
+n_nights = int((wi[1] - wi[0] + 1) * 7)
 n_stores = NIGHT_STORES_PER_CITY * max(len(cities), 1)
 
-tab_over, tab_ue, tab_city, tab_cust = st.tabs(
+tab_over, tab_ue, tab_city, tab_cust, tab_exp = st.tabs(
     ["Executive Overview", "Unit Economics", "City Analysis",
-     "Demand & Customer Behaviour"])
+     "Demand & Customer Behaviour", "Experiment Analysis"])
 
 # ---------------- Executive Overview ----------------
 with tab_over:
-    nm = night.contribution.mean() if len(night) else 0
-    dm = day.contribution.mean() if len(day) else 0
-    kpi_cards([
-        ("▦", "Total orders", indian_group(len(f)),
-         "delivered, in current filter", None),
-        ("₹", "Gross GMV", inr_compact(f.gmv.sum()),
-         "before refunds", None),
-        ("◈", "Average order value", inr_compact(f.gmv.mean()),
-         "gross GMV per order", None),
-        ("↘", "Night margin / order", signed_inr(nm),
-         f"{indian_group(len(night))} night orders · ignores day/night "
-         "filter", tone(nm)),
-        ("↗", "Day margin / order", signed_inr(dm),
-         f"{indian_group(len(day))} day orders · ignores day/night "
-         "filter", tone(dm)),
-        ("◎", "Night repeat rate",
-         f"{night_repeat_rate(base):.2f}%" if len(night) else "—",
-         "customers with ≥2 night orders (Q8 scope)", None),
-    ])
+    if not has_data:
+        st.info("No orders in current filter selection.")
+    else:
+        nm = night.contribution.mean() if len(night) else 0
+        dm = day.contribution.mean() if len(day) else 0
+        kpi_cards([
+            ("▦", "Total orders", indian_group(len(f)),
+             "delivered, in current filter", None),
+            ("₹", "Gross GMV", inr_compact(f.gmv.sum()),
+             "before refunds", None),
+            ("◈", "Average order value", inr_compact(f.gmv.mean()),
+             "gross GMV per order", None),
+            ("↘", "Night margin / order", signed_inr(nm),
+             f"{indian_group(len(night))} night orders · ignores day/night "
+             "filter", tone(nm)),
+            ("↗", "Day margin / order", signed_inr(dm),
+             f"{indian_group(len(day))} day orders · ignores day/night "
+             "filter", tone(dm)),
+            ("◎", "Night repeat rate",
+             f"{night_repeat_rate(base):.2f}%" if len(night) else "—",
+             "customers with ≥2 night orders (Q8 scope)", None),
+            ("Σ", "Contribution / order",
+             signed_inr(f.contribution.mean()),
+             "in current filter", tone(f.contribution.mean())),
+            ("◎", "Repeat rate", f"{repeat_rate(f):.1f}%",
+             "distinct customers in filter, ≥2 orders", None),
+            ("◷", "On-time %", f"{100 * f.on_time.mean():.1f}%",
+             "within promised minutes, in filter", None),
+        ])
 
-    c1, c2 = st.columns(2)
-    with c1:
-        share = base.band.value_counts(normalize=True) * 100
-        fig = go.Figure(go.Pie(
-            labels=["Night orders", "Day orders"],
-            values=[share.get("night", 0), share.get("day", 0)],
-            hole=0.68, marker_colors=[COL["night"], COL["day"]],
-            textinfo="none",
-            hovertemplate="%{label}: %{value:.2f}%<extra></extra>"))
-        fig.add_annotation(text=f"<b>{share.get('night', 0):.2f}%</b><br>"
-                                "night orders", showarrow=False,
-                           font_size=16)
-        chart_box("Order distribution", fig,
-                  "Night share of delivered orders (ignores day/night "
-                  "filter)")
-    with c2:
-        city_night = (night.groupby("city").contribution.mean()
-                      .reindex([c for c in CITIES if c in cities])
-                      .dropna().sort_values(ascending=False)
-                      .reset_index())
-        city_night["sign"] = city_night.contribution.map(
-            lambda v: "Loss" if v < 0 else "Profit")
-        fig = px.bar(city_night, x="contribution", y="city",
-                     orientation="h", text=city_night.contribution
-                     .map(lambda v: f"₹{v:,.2f}"),
-                     color="sign",
-                     color_discrete_map={"Loss": COL["neg"],
-                                         "Profit": COL["pos"]},
-                     labels={"contribution": "₹ / night order",
-                             "city": "", "sign": ""})
-        fig.update_layout(showlegend=False)
-        fig.update_traces(textposition="outside")
-        lo = min(city_night.contribution.min() * 1.25, -5)
-        fig.update_xaxes(range=[lo, 5])
-        chart_box("Night margin by city", fig,
-                  "Contribution per night order, worst at bottom")
+        # Executive insight, computed from the current selection.
+        _drivers = {}
+        if len(night) and len(day):
+            _drivers = {
+                "allocated night store cost":
+                    float(night.allocated_store_cost.mean()),
+                "rider premium vs day":
+                    float(night.rider_cost.mean() - day.rider_cost.mean()),
+                "lower net revenue vs day":
+                    float(day.net_revenue.mean()
+                          - night.net_revenue.mean()),
+            }
+        _worst = (night.groupby("city").contribution.mean().idxmin()
+                  if len(night) else None)
+        with st.container(border=True):
+            st.markdown('<div class="chart-title">Executive insight'
+                        '</div>', unsafe_allow_html=True)
+            if _drivers and _worst:
+                _driver, _driver_val = max(_drivers.items(),
+                                           key=lambda kv: kv[1])
+                st.markdown(
+                    f"- **Night profitability:** {signed_inr(nm)}/order "
+                    f"vs day {signed_inr(dm)}/order in this selection "
+                    f"(fixed day/night comparison, ignores day/night "
+                    f"filter).\n"
+                    f"- **Largest cost driver:** {_driver} "
+                    f"(₹{_driver_val:,.2f}/night order).\n"
+                    f"- **Worst city at night:** {_worst} "
+                    f"({signed_inr(float(night[night.city == _worst].contribution.mean()))}"
+                    f"/order).\n"
+                    f"- **Recommended action:** discontinue universal "
+                    f"free night delivery (see Experiment Analysis); "
+                    f"protect near-break-even cities first and test a "
+                    f"threshold or reduced fee instead.")
+            else:
+                st.info("Insight needs both day and night orders in "
+                        "the selection.")
 
-    c1, c2 = st.columns(2)
-    with c1:
-        weekly = (base.groupby(["week_start", "band"])
-                  .contribution.mean().reset_index())
-        weekly["week"] = weekly.week_start.dt.strftime("%d %b")
-        fig = px.line(weekly, x="week", y="contribution", color="band",
-                      markers=True, color_discrete_map=COL,
-                      labels={"contribution": "₹ / order", "week": "Week "
-                              "starting", "band": ""})
-        fig.add_hline(y=0, line_dash="dot", line_color=COL["muted"])
-        chart_box("Weekly profitability: day vs night", fig,
-                  "Contribution per order by week (ignores day/night "
-                  "filter)")
-    with c2:
-        ot = (base.groupby("band").on_time.mean().mul(100)
-              .reindex(["night", "day"]).dropna().reset_index())
-        fig = px.bar(ot, x="band", y="on_time", color="band",
-                     color_discrete_map=COL,
-                     text=ot.on_time.map(lambda v: f"{v:.2f}%"),
-                     labels={"on_time": "On-time %", "band": ""})
-        fig.update_layout(showlegend=False, yaxis_range=[0, 100])
-        fig.update_traces(textposition="outside")
-        chart_box("On-time delivery", fig,
-                  "Delivered within promised minutes")
+        c1, c2 = st.columns(2)
+        with c1:
+            share = base.band.value_counts(normalize=True) * 100
+            fig = go.Figure(go.Pie(
+                labels=["Night orders", "Day orders"],
+                values=[share.get("night", 0), share.get("day", 0)],
+                hole=0.68, marker_colors=[COL["night"], COL["day"]],
+                textinfo="none",
+                hovertemplate="%{label}: %{value:.2f}%<extra></extra>"))
+            fig.add_annotation(text=f"<b>{share.get('night', 0):.2f}%</b><br>"
+                                    "night orders", showarrow=False,
+                               font_size=16)
+            chart_box("Order distribution", fig,
+                      "Night share of delivered orders (ignores day/night "
+                      "filter)")
+        with c2:
+            city_night = (night.groupby("city").contribution.mean()
+                          .reindex([c for c in CITIES if c in cities])
+                          .dropna().sort_values(ascending=False)
+                          .reset_index())
+            city_night["sign"] = city_night.contribution.map(
+                lambda v: "Loss" if v < 0 else "Profit")
+            fig = px.bar(city_night, x="contribution", y="city",
+                         orientation="h", text=city_night.contribution
+                         .map(lambda v: f"₹{v:,.2f}"),
+                         color="sign",
+                         color_discrete_map={"Loss": COL["neg"],
+                                             "Profit": COL["pos"]},
+                         labels={"contribution": "₹ / night order",
+                                 "city": "", "sign": ""})
+            fig.update_layout(showlegend=False)
+            fig.update_traces(textposition="outside")
+            lo = min(city_night.contribution.min() * 1.25, -5)
+            fig.update_xaxes(range=[lo, 5])
+            chart_box("Night margin by city", fig,
+                      "Contribution per night order, worst at bottom")
 
-    be = break_even(night, n_nights, n_stores)
-    with st.container(border=True):
-        st.markdown('<div class="chart-title">Actual vs break-even '
-                    'night demand</div>', unsafe_allow_html=True)
-        st.markdown('<div class="chart-sub">Orders per store-night; '
-                    'fixed store cost is not split by experiment group, '
-                    'so this uses city/week scope only</div>',
-                    unsafe_allow_html=True)
-        if be and be["break_even"]:
-            pct = min(be["actual"] / be["break_even"], 1.0)
-            st.progress(pct, text=f"Actual {be['actual']:.1f} of "
-                                  f"break-even {be['break_even']:.1f} "
-                                  f"orders/store-night "
-                                  f"({100 * be['actual'] / be['break_even']:.0f}%)")
-        elif be:
-            st.info("Variable contribution per night order is "
-                    "non-positive in this selection — break-even is "
-                    "unreachable at any volume.")
-        else:
-            st.info("No night orders in this selection.")
+        c1, c2 = st.columns(2)
+        with c1:
+            weekly = (base.groupby(["week_start", "band"])
+                      .contribution.mean().reset_index())
+            weekly["week"] = weekly.week_start.dt.strftime("%d %b")
+            fig = px.line(weekly, x="week", y="contribution", color="band",
+                          markers=True, color_discrete_map=COL,
+                          labels={"contribution": "₹ / order", "week": "Week "
+                                  "starting", "band": ""})
+            fig.add_hline(y=0, line_dash="dot", line_color=COL["muted"])
+            chart_box("Weekly profitability: day vs night", fig,
+                      "Contribution per order by week (ignores day/night "
+                      "filter)")
+        with c2:
+            ot = (base.groupby("band").on_time.mean().mul(100)
+                  .reindex(["night", "day"]).dropna().reset_index())
+            fig = px.bar(ot, x="band", y="on_time", color="band",
+                         color_discrete_map=COL,
+                         text=ot.on_time.map(lambda v: f"{v:.2f}%"),
+                         labels={"on_time": "On-time %", "band": ""})
+            fig.update_layout(showlegend=False, yaxis_range=[0, 100])
+            fig.update_traces(textposition="outside")
+            chart_box("On-time delivery", fig,
+                      "Delivered within promised minutes")
+
+        be_frame = df[(df.city.isin(cities)) & (df.band == "night")
+                      & (df.week_start >= week_lo)
+                      & (df.week_start <= week_hi)]
+        be = break_even(be_frame, n_nights, n_stores)
+        with st.container(border=True):
+            st.markdown('<div class="chart-title">Actual vs break-even '
+                        'night demand</div>', unsafe_allow_html=True)
+            st.markdown('<div class="chart-sub">Orders per store-night; '
+                        'fixed store cost is not split by experiment group, '
+                        'so this uses city/week scope only</div>',
+                        unsafe_allow_html=True)
+            if be and be["break_even"]:
+                pct = min(be["actual"] / be["break_even"], 1.0)
+                st.progress(pct, text=f"Actual {be['actual']:.1f} of "
+                                      f"break-even {be['break_even']:.1f} "
+                                      f"orders/store-night "
+                                      f"({100 * be['actual'] / be['break_even']:.0f}%)")
+            elif be:
+                st.info("Variable contribution per night order is "
+                        "non-positive in this selection — break-even is "
+                        "unreachable at any volume.")
+            else:
+                st.info("No night orders in this selection.")
 
 # ---------------- Unit Economics ----------------
 with tab_ue:
-    def band_avg(frame, col):
-        return float(frame[col].mean()) if len(frame) else 0.0
+    if not has_data:
+        st.info("No orders in current filter selection.")
+    else:
+        def band_avg(frame, col):
+            return float(frame[col].mean()) if len(frame) else 0.0
 
-    # Waterfall: day margin -> night margin components (per order).
-    d_rev, n_rev = band_avg(day, "net_revenue"), band_avg(night, "net_revenue")
-    d_rid, n_rid = band_avg(day, "rider_cost"), band_avg(night, "rider_cost")
-    n_store = band_avg(night, "allocated_store_cost")
-    dm_v = band_avg(day, "contribution")
-    nm_v = band_avg(night, "contribution")
-    c1, c2 = st.columns(2)
-    with c1:
-        fig = go.Figure(go.Waterfall(
-            x=["Day margin", "Net revenue\ndifference", "Rider cost\n"
-               "premium", "Night store\nallocation", "Night margin"],
-            measure=["absolute", "relative", "relative", "relative",
-                     "total"],
-            y=[dm_v, n_rev - d_rev, -(n_rid - d_rid), -n_store, nm_v],
-            text=[f"₹{v:,.2f}" for v in
-                  [dm_v, n_rev - d_rev, -(n_rid - d_rid), -n_store, nm_v]],
-            textposition="outside",
-            connector={"line": {"color": COL["muted"]}},
-            increasing={"marker": {"color": COL["pos"]}},
-            decreasing={"marker": {"color": COL["neg"]}},
-            totals={"marker": {"color": COL["accent"]}}))
-        fig.update_layout(yaxis_title="₹ / order", showlegend=False)
-        chart_box("Contribution waterfall: day → night", fig,
-                  "Per-order bridge; packaging (₹7) is equal in both "
-                  "bands. Observed differences, not causal effects")
-    with c2:
-        rows = []
-        for label, frame in [("Day", day), ("Night", night)]:
-            rows += [
-                {"band": label, "component": "Net revenue",
-                 "value": band_avg(frame, "net_revenue")},
-                {"band": label, "component": "Rider cost",
-                 "value": -band_avg(frame, "rider_cost")},
-                {"band": label, "component": "Packaging",
-                 "value": -PACKAGING_COST if len(frame) else 0},
-                {"band": label, "component": "Store allocation",
-                 "value": -band_avg(frame, "allocated_store_cost")},
-            ]
-        rc = pd.DataFrame(rows)
-        fig = px.bar(rc, x="band", y="value", color="component",
-                     barmode="relative",
-                     color_discrete_map={
-                         "Net revenue": COL["pos"], "Rider cost": "#f59e0b",
-                         "Packaging": COL["muted"],
-                         "Store allocation": COL["neg"]},
-                     labels={"value": "₹ / order", "band": "",
-                             "component": ""})
-        fig.add_hline(y=0, line_color=COL["muted"])
-        chart_box("Revenue vs costs per order", fig,
-                  "Net revenue above zero, costs below")
-
-    c1, c2 = st.columns(2)
-    with c1:
-        cost_rows = []
-        for label, frame in [("Night", night), ("Day", day)]:
-            if len(frame):
-                cost_rows += [
-                    {"band": label, "cost": "Rider",
-                     "value": band_avg(frame, "rider_cost")},
-                    {"band": label, "cost": "Packaging",
-                     "value": PACKAGING_COST},
-                    {"band": label, "cost": "Store allocation",
-                     "value": band_avg(frame, "allocated_store_cost")},
+        # Waterfall: day margin -> night margin components (per order).
+        d_rev, n_rev = band_avg(day, "net_revenue"), band_avg(night, "net_revenue")
+        d_rid, n_rid = band_avg(day, "rider_cost"), band_avg(night, "rider_cost")
+        n_store = band_avg(night, "allocated_store_cost")
+        dm_v = band_avg(day, "contribution")
+        nm_v = band_avg(night, "contribution")
+        c1, c2 = st.columns(2)
+        with c1:
+            fig = go.Figure(go.Waterfall(
+                x=["Day margin", "Net revenue\ndifference", "Rider cost\n"
+                   "premium", "Night store\nallocation", "Night margin"],
+                measure=["absolute", "relative", "relative", "relative",
+                         "total"],
+                y=[dm_v, n_rev - d_rev, -(n_rid - d_rid), -n_store, nm_v],
+                text=[f"₹{v:,.2f}" for v in
+                      [dm_v, n_rev - d_rev, -(n_rid - d_rid), -n_store, nm_v]],
+                textposition="outside",
+                connector={"line": {"color": COL["muted"]}},
+                increasing={"marker": {"color": COL["pos"]}},
+                decreasing={"marker": {"color": COL["neg"]}},
+                totals={"marker": {"color": COL["accent"]}}))
+            fig.update_layout(yaxis_title="₹ / order", showlegend=False)
+            chart_box("Contribution waterfall: day → night", fig,
+                      "Per-order bridge; packaging (₹7) is equal in both "
+                      "bands. Observed differences, not causal effects")
+        with c2:
+            rows = []
+            for label, frame in [("Day", day), ("Night", night)]:
+                rows += [
+                    {"band": label, "component": "Net revenue",
+                     "value": band_avg(frame, "net_revenue")},
+                    {"band": label, "component": "Rider cost",
+                     "value": -band_avg(frame, "rider_cost")},
+                    {"band": label, "component": "Packaging",
+                     "value": -PACKAGING_COST if len(frame) else 0},
+                    {"band": label, "component": "Store allocation",
+                     "value": -band_avg(frame, "allocated_store_cost")},
                 ]
-        cdf = pd.DataFrame(cost_rows)
-        fig = px.sunburst(cdf, path=["band", "cost"], values="value",
-                          color="cost",
-                          color_discrete_map={"Rider": "#f59e0b",
-                                              "Packaging": COL["muted"],
-                                              "Store allocation":
-                                              COL["neg"]})
-        fig.update_traces(hovertemplate="%{label}: ₹%{value:,.2f}/order"
-                          "<extra></extra>")
-        chart_box("Cost composition per order", fig,
-                  "Inner ring: band · outer ring: cost component")
-    with c2:
-        heat = (f.groupby(["city", "hour_ist"]).contribution.mean()
-                .unstack().reindex([c for c in CITIES if c in cities]))
-        fig = px.imshow(heat, aspect="auto",
-                        color_continuous_scale=["#f43f5e", "#f8fafc",
-                                                "#22c55e"],
-                        color_continuous_midpoint=0,
-                        labels={"x": "Hour (IST)", "y": "",
-                                "color": "₹/order"})
-        chart_box("Hourly contribution margin by city", fig,
-                  "Mean ₹/order; night hours 00–03 carry store "
-                  "allocation")
+            rc = pd.DataFrame(rows)
+            fig = px.bar(rc, x="band", y="value", color="component",
+                         barmode="relative",
+                         color_discrete_map={
+                             "Net revenue": COL["pos"], "Rider cost": "#f59e0b",
+                             "Packaging": COL["muted"],
+                             "Store allocation": COL["neg"]},
+                         labels={"value": "₹ / order", "band": "",
+                                 "component": ""})
+            fig.add_hline(y=0, line_color=COL["muted"])
+            chart_box("Revenue vs costs per order", fig,
+                      "Net revenue above zero, costs below")
 
-    # Break-even by city (city/week scope; group not split).
-    be_rows = []
-    for city in [c for c in CITIES if c in cities]:
-        cn = df[(df.city == city) & (df.band == "night")
-                & (df.week_start >= week_lo) & (df.week_start <= week_hi)]
-        be_c = break_even(cn, n_nights, NIGHT_STORES_PER_CITY)
-        if be_c:
-            be_rows.append({"city": city, "Actual": be_c["actual"],
-                            "Break-even": be_c["break_even"]})
-    c1, c2 = st.columns(2)
-    with c1:
-        if be_rows:
-            bedf = pd.DataFrame(be_rows).melt(
-                id_vars="city", var_name="measure",
-                value_name="orders_per_store_night")
-            fig = px.bar(bedf, x="city", y="orders_per_store_night",
-                         color="measure", barmode="group",
-                         color_discrete_map={"Actual": COL["day"],
-                                             "Break-even": COL["neg"]},
-                         labels={"orders_per_store_night":
-                                 "Orders / store-night", "city": "",
-                                 "measure": ""})
-            chart_box("Break-even demand by city", fig,
-                      "City/week scope (experiment group not split)")
-        else:
-            st.info("No night orders for break-even in this selection.")
-    with c2:
-        fin = []
-        for label, frame in [("Day", day), ("Night", night)]:
-            if len(frame):
-                fin.append({
-                    "Band": label.title(),
-                    "Orders": indian_group(len(frame)),
-                    "AOV": inr_compact(frame.gmv.mean()),
-                    "Net revenue/order":
-                        inr_compact(frame.net_revenue.mean()),
-                    "Rider/order": inr_compact(frame.rider_cost.mean()),
-                    "Packaging/order": inr_compact(PACKAGING_COST),
-                    "Store alloc./order":
-                        inr_compact(frame.allocated_store_cost.mean()),
-                    "Contribution/order":
-                        signed_inr(frame.contribution.mean()),
-                    "Total contribution":
-                        inr_compact(frame.contribution.sum()),
-                })
-        with st.container(border=True):
-            st.markdown('<div class="chart-title">Financial breakdown'
-                        '</div>', unsafe_allow_html=True)
-            st.dataframe(pd.DataFrame(fin), width="stretch",
-                         hide_index=True)
-            st.caption("Primary cost-sheet formula. Refund-adjusted "
-                       "sensitivity is in reports/unit_economics.md, "
-                       "not folded into these numbers.")
+        c1, c2 = st.columns(2)
+        with c1:
+            cost_rows = []
+            for label, frame in [("Night", night), ("Day", day)]:
+                if len(frame):
+                    cost_rows += [
+                        {"band": label, "cost": "Rider",
+                         "value": band_avg(frame, "rider_cost")},
+                        {"band": label, "cost": "Packaging",
+                         "value": PACKAGING_COST},
+                        {"band": label, "cost": "Store allocation",
+                         "value": band_avg(frame, "allocated_store_cost")},
+                    ]
+            cdf = pd.DataFrame(cost_rows)
+            fig = px.sunburst(cdf, path=["band", "cost"], values="value",
+                              color="cost",
+                              color_discrete_map={"Rider": "#f59e0b",
+                                                  "Packaging": COL["muted"],
+                                                  "Store allocation":
+                                                  COL["neg"]})
+            fig.update_traces(hovertemplate="%{label}: ₹%{value:,.2f}/order"
+                              "<extra></extra>")
+            chart_box("Cost composition per order", fig,
+                      "Inner ring: band · outer ring: cost component")
+        with c2:
+            heat = (f.groupby(["city", "hour_ist"]).contribution.mean()
+                    .unstack().reindex([c for c in CITIES if c in cities]))
+            fig = px.imshow(heat, aspect="auto",
+                            color_continuous_scale=["#f43f5e", "#f8fafc",
+                                                    "#22c55e"],
+                            color_continuous_midpoint=0,
+                            labels={"x": "Hour (IST)", "y": "",
+                                    "color": "₹/order"})
+            chart_box("Hourly contribution margin by city", fig,
+                      "Mean ₹/order; night hours 00–03 carry store "
+                      "allocation")
+
+        with st.expander("Break-even simulator (simulation — not "
+                         "observed results)"):
+            # Simulator scope: night orders in selected cities + weeks.
+            # Day/night and experiment-group filters are ignored so the
+            # fixed store cost is spread over all night orders it serves
+            # (same scope as break-even by city below).
+            sim_frame = df[(df.city.isin(cities)) & (df.band == "night")
+                           & (df.week_start >= week_lo)
+                           & (df.week_start <= week_hi)]
+            _sim_defaults = simulator_defaults(sim_frame, n_nights,
+                                               n_stores)
+            _sim_scope = (tuple(cities), int(wi[0]), int(wi[1]))
+            if st.session_state.get("sim_scope") != _sim_scope:
+                # Scope changed: refresh defaults before widgets are
+                # instantiated in this run.
+                st.session_state.update(_sim_defaults)
+                st.session_state["sim_scope"] = _sim_scope
+            st.caption(
+                "Simulation only. Scope: night orders in selected "
+                "cities and weeks (day/night and experiment-group "
+                "filters ignored, so fixed store cost spreads over all "
+                "night orders). Defaults are observed averages in that "
+                "scope — actual AOV, discount and delivery fee from the "
+                "extract, and observed orders/store-night = night "
+                f"orders / ({n_nights} calendar nights × {n_stores} "
+                "night-enabled stores), including zero-order "
+                "store-nights. At defaults, simulated contribution "
+                "reconciles with observed night contribution/order in "
+                "this scope.")
+            sc = st.columns(3)
+            sim_aov = sc[0].number_input("AOV (₹)", min_value=0.0,
+                                         key="sim_aov")
+            sim_discount = sc[1].number_input("Discount / order (₹)",
+                                              min_value=0.0,
+                                              key="sim_discount")
+            sim_fee = sc[2].number_input("Delivery fee / order (₹)",
+                                         min_value=0.0, key="sim_fee")
+            sc = st.columns(3)
+            sim_rider = sc[0].number_input("Rider cost / order (₹)",
+                                           min_value=0.0,
+                                           key="sim_rider")
+            sim_orders = sc[1].number_input(
+                "Orders / store-night", min_value=0.1, key="sim_orders")
+            sim_fixed = sc[2].number_input(
+                "Fixed store cost / store-night (₹)", min_value=0.0,
+                key="sim_fixed")
+
+            def _reset_simulator(defaults):
+                st.session_state.update(defaults)
+
+            st.button("Reset simulator to observed baseline",
+                      on_click=_reset_simulator, args=(_sim_defaults,))
+            sim_contrib, sim_be = simulate_contribution(
+                sim_aov, sim_discount, sim_fee, sim_rider, sim_orders,
+                sim_fixed)
+            base_contrib = (float(sim_frame.contribution.mean())
+                            if len(sim_frame) else 0.0)
+            kpi_cards([
+                ("Σ", "Simulated contribution / order",
+                 signed_inr(sim_contrib),
+                 f"vs observed night (simulator scope) "
+                 f"{signed_inr(base_contrib)} "
+                 f"({signed_inr(sim_contrib - base_contrib)})",
+                 tone(sim_contrib)),
+                ("▦", "Simulated break-even volume",
+                 f"{sim_be:.1f}" if sim_be else "Unreachable",
+                 "orders / store-night at simulated variable margin",
+                 None),
+                ("◈", "Status",
+                 "Above break-even" if sim_contrib >= 0
+                 else "Below break-even",
+                 f"at {sim_orders:.1f} orders/store-night",
+                 tone(sim_contrib)),
+            ])
+
+        # Break-even by city (city/week scope; group not split).
+        be_rows = []
+        for city in [c for c in CITIES if c in cities]:
+            cn = df[(df.city == city) & (df.band == "night")
+                    & (df.week_start >= week_lo) & (df.week_start <= week_hi)]
+            be_c = break_even(cn, n_nights, NIGHT_STORES_PER_CITY)
+            if be_c:
+                be_rows.append({"city": city, "Actual": be_c["actual"],
+                                "Break-even": be_c["break_even"]})
+        c1, c2 = st.columns(2)
+        with c1:
+            if be_rows:
+                bedf = pd.DataFrame(be_rows).melt(
+                    id_vars="city", var_name="measure",
+                    value_name="orders_per_store_night")
+                fig = px.bar(bedf, x="city", y="orders_per_store_night",
+                             color="measure", barmode="group",
+                             color_discrete_map={"Actual": COL["day"],
+                                                 "Break-even": COL["neg"]},
+                             labels={"orders_per_store_night":
+                                     "Orders / store-night", "city": "",
+                                     "measure": ""})
+                chart_box("Break-even demand by city", fig,
+                          "City/week scope (experiment group not split)")
+            else:
+                st.info("No night orders for break-even in this selection.")
+        with c2:
+            fin = []
+            for label, frame in [("Day", day), ("Night", night)]:
+                if len(frame):
+                    fin.append({
+                        "Band": label.title(),
+                        "Orders": indian_group(len(frame)),
+                        "AOV": inr_compact(frame.gmv.mean()),
+                        "Net revenue/order":
+                            inr_compact(frame.net_revenue.mean()),
+                        "Rider/order": inr_compact(frame.rider_cost.mean()),
+                        "Packaging/order": inr_compact(PACKAGING_COST),
+                        "Store alloc./order":
+                            inr_compact(frame.allocated_store_cost.mean()),
+                        "Contribution/order":
+                            signed_inr(frame.contribution.mean()),
+                        "Total contribution":
+                            inr_compact(frame.contribution.sum()),
+                    })
+            with st.container(border=True):
+                st.markdown('<div class="chart-title">Financial breakdown'
+                            '</div>', unsafe_allow_html=True)
+                st.dataframe(pd.DataFrame(fin), width="stretch",
+                             hide_index=True)
+                st.caption("Primary cost-sheet formula. Refund-adjusted "
+                           "sensitivity is in reports/unit_economics.md, "
+                           "not folded into these numbers.")
 
 # ---------------- City Analysis ----------------
 with tab_city:
-    city_agg = (f.groupby("city")
-                .agg(orders=("customer_id", "size"), gmv=("gmv", "sum"),
-                     contribution=("contribution", "sum"),
-                     margin=("contribution", "mean"),
-                     aov=("gmv", "mean"),
-                     on_time=("on_time", "mean"))
-                .reindex([c for c in CITIES if c in cities]).dropna()
-                .reset_index())
-    drill = st.selectbox("Drill down into city",
-                         ["All selected cities"] + list(city_agg.city))
-    cdf2 = f if drill == "All selected cities" else f[f.city == drill]
-    cn = cdf2[cdf2.band == "night"]
-    kpi_cards([
-        ("▦", "Orders", indian_group(len(cdf2)), drill, None),
-        ("₹", "Gross GMV", inr_compact(cdf2.gmv.sum()), drill, None),
-        ("↘", "Night margin / order",
-         signed_inr(cn.contribution.mean()) if len(cn) else "—",
-         f"{indian_group(len(cn))} night orders",
-         tone(cn.contribution.mean()) if len(cn) else None),
-        ("Σ", "Total contribution",
-         inr_compact(cdf2.contribution.sum()), drill,
-         tone(cdf2.contribution.sum())),
-        ("◎", "Repeat rate", f"{repeat_rate(cdf2):.1f}%",
-         "distinct customers in selection", None),
-        ("◷", "On-time %", f"{100 * cdf2.on_time.mean():.1f}%",
-         "within promised minutes", None),
-    ])
+    if not has_data:
+        st.info("No orders in current filter selection.")
+    else:
+        city_agg = (f.groupby("city")
+                    .agg(orders=("customer_id", "size"), gmv=("gmv", "sum"),
+                         contribution=("contribution", "sum"),
+                         margin=("contribution", "mean"),
+                         aov=("gmv", "mean"),
+                         on_time=("on_time", "mean"))
+                    .reindex([c for c in CITIES if c in cities]).dropna()
+                    .reset_index())
+        drill = st.selectbox("Drill down into city",
+                             ["All selected cities"] + list(city_agg.city))
+        cdf2 = f if drill == "All selected cities" else f[f.city == drill]
+        cn = cdf2[cdf2.band == "night"]
+        kpi_cards([
+            ("▦", "Orders", indian_group(len(cdf2)), drill, None),
+            ("₹", "Gross GMV", inr_compact(cdf2.gmv.sum()), drill, None),
+            ("↘", "Night margin / order",
+             signed_inr(cn.contribution.mean()) if len(cn) else "—",
+             f"{indian_group(len(cn))} night orders",
+             tone(cn.contribution.mean()) if len(cn) else None),
+            ("Σ", "Total contribution",
+             inr_compact(cdf2.contribution.sum()), drill,
+             tone(cdf2.contribution.sum())),
+            ("◎", "Repeat rate", f"{repeat_rate(cdf2):.1f}%",
+             "distinct customers in selection", None),
+            ("◷", "On-time %", f"{100 * cdf2.on_time.mean():.1f}%",
+             "within promised minutes", None),
+        ])
 
-    c1, c2 = st.columns(2)
-    with c1:
-        fig = px.bar(city_agg, x="city", y="gmv", color="city",
-                     color_discrete_map=CITY_COL,
-                     text=city_agg.gmv.map(inr_compact),
-                     labels={"gmv": "Gross GMV (₹)", "city": ""})
-        fig.update_layout(showlegend=False)
-        fig.update_traces(textposition="outside")
-        chart_box("GMV by city", fig)
-    with c2:
-        night_city = (base[base.band == "night"].groupby("city")
-                      .contribution.agg(["sum", "mean", "size"])
-                      .reindex([c for c in CITIES if c in cities])
-                      .dropna().reset_index())
-        fig = px.bar(night_city, x="city", y="sum", color="city",
-                     color_discrete_map=CITY_COL,
-                     text=night_city["sum"].map(inr_compact),
-                     labels={"sum": "Total night contribution (₹)",
-                             "city": ""})
-        fig.update_layout(showlegend=False)
-        fig.update_traces(textposition="outside")
-        chart_box("Total night contribution by city", fig,
-                  "Negative = total night loss in selection")
+        c1, c2 = st.columns(2)
+        with c1:
+            fig = px.bar(city_agg, x="city", y="gmv", color="city",
+                         color_discrete_map=CITY_COL,
+                         text=city_agg.gmv.map(inr_compact),
+                         labels={"gmv": "Gross GMV (₹)", "city": ""})
+            fig.update_layout(showlegend=False)
+            fig.update_traces(textposition="outside")
+            chart_box("GMV by city", fig)
+        with c2:
+            night_city = (base[base.band == "night"].groupby("city")
+                          .contribution.agg(["sum", "mean", "size"])
+                          .reindex([c for c in CITIES if c in cities])
+                          .dropna().reset_index())
+            fig = px.bar(night_city, x="city", y="sum", color="city",
+                         color_discrete_map=CITY_COL,
+                         text=night_city["sum"].map(inr_compact),
+                         labels={"sum": "Total night contribution (₹)",
+                                 "city": ""})
+            fig.update_layout(showlegend=False)
+            fig.update_traces(textposition="outside")
+            chart_box("Total night contribution by city", fig,
+                      "Negative = total night loss in selection")
 
-    c1, c2 = st.columns(2)
-    with c1:
-        mb = (base.groupby(["city", "band"]).contribution.mean()
-              .reset_index())
-        fig = px.bar(mb, x="city", y="contribution", color="band",
-                     barmode="group", color_discrete_map=COL,
-                     labels={"contribution": "₹ / order", "city": "",
-                             "band": ""})
+        c1, c2 = st.columns(2)
+        with c1:
+            mb = (base.groupby(["city", "band"]).contribution.mean()
+                  .reset_index())
+            fig = px.bar(mb, x="city", y="contribution", color="band",
+                         barmode="group", color_discrete_map=COL,
+                         labels={"contribution": "₹ / order", "city": "",
+                                 "band": ""})
+            fig.add_hline(y=0, line_dash="dot", line_color=COL["muted"])
+            chart_box("Margin per order by city and band", fig)
+        with c2:
+            fig = go.Figure(go.Pie(
+                labels=city_agg.city, values=city_agg.orders, hole=0.62,
+                marker_colors=[CITY_COL[c] for c in city_agg.city],
+                hovertemplate="%{label}: %{value:,} orders (%{percent})"
+                              "<extra></extra>"))
+            chart_box("Order distribution by city", fig)
+
+        weekly_city = (base.groupby(["week_start", "city"])
+                       .contribution.mean().reset_index())
+        weekly_city["week"] = weekly_city.week_start.dt.strftime("%d %b")
+        fig = px.line(weekly_city, x="week", y="contribution", color="city",
+                      markers=True, color_discrete_map=CITY_COL,
+                      labels={"contribution": "₹ / order", "week": "Week "
+                              "starting", "city": ""})
         fig.add_hline(y=0, line_dash="dot", line_color=COL["muted"])
-        chart_box("Margin per order by city and band", fig)
-    with c2:
-        fig = go.Figure(go.Pie(
-            labels=city_agg.city, values=city_agg.orders, hole=0.62,
-            marker_colors=[CITY_COL[c] for c in city_agg.city],
-            hovertemplate="%{label}: %{value:,} orders (%{percent})"
-                          "<extra></extra>"))
-        chart_box("Order distribution by city", fig)
+        chart_box("Weekly profitability trend by city", fig,
+                  "All bands in current city/week/group selection")
 
-    weekly_city = (base.groupby(["week_start", "city"])
-                   .contribution.mean().reset_index())
-    weekly_city["week"] = weekly_city.week_start.dt.strftime("%d %b")
-    fig = px.line(weekly_city, x="week", y="contribution", color="city",
-                  markers=True, color_discrete_map=CITY_COL,
-                  labels={"contribution": "₹ / order", "week": "Week "
-                          "starting", "city": ""})
-    fig.add_hline(y=0, line_dash="dot", line_color=COL["muted"])
-    chart_box("Weekly profitability trend by city", fig,
-              "All bands in current city/week/group selection")
+        table = city_agg.copy()
+        table["City"] = table.city
+        table["Orders"] = table.orders.map(indian_group)
+        table["Gross GMV"] = table.gmv.map(inr_compact)
+        table["AOV"] = table.aov.map(inr_compact)
+        table["Margin / order"] = table.margin.map(signed_inr)
+        table["Total contribution"] = table.contribution.map(inr_compact)
+        table["On-time %"] = (100 * table.on_time).map(lambda v: f"{v:.1f}%")
+        with st.container(border=True):
+            st.markdown('<div class="chart-title">City performance</div>',
+                        unsafe_allow_html=True)
+            st.dataframe(table[["City", "Orders", "Gross GMV", "AOV",
+                                "Margin / order", "Total contribution",
+                                "On-time %"]],
+                         width="stretch", hide_index=True)
 
-    table = city_agg.copy()
-    table["City"] = table.city
-    table["Orders"] = table.orders.map(indian_group)
-    table["Gross GMV"] = table.gmv.map(inr_compact)
-    table["AOV"] = table.aov.map(inr_compact)
-    table["Margin / order"] = table.margin.map(signed_inr)
-    table["Total contribution"] = table.contribution.map(inr_compact)
-    table["On-time %"] = (100 * table.on_time).map(lambda v: f"{v:.1f}%")
-    with st.container(border=True):
-        st.markdown('<div class="chart-title">City performance</div>',
-                    unsafe_allow_html=True)
-        st.dataframe(table[["City", "Orders", "Gross GMV", "AOV",
-                            "Margin / order", "Total contribution",
-                            "On-time %"]],
-                     width="stretch", hide_index=True)
+        # Drill-down: City -> Store -> Week -> Hour, all within the
+        # active global filters plus the city drill selection above.
+        with st.container(border=True):
+            st.markdown('<div class="chart-title">Drill-down: city → '
+                        'store → week → hour</div>',
+                        unsafe_allow_html=True)
+            st.markdown('<div class="chart-sub">Within active filters'
+                        + ("" if drill == "All selected cities"
+                           else f" and drill city {drill}")
+                        + '. Sorted by total contribution ascending '
+                          '(worst first).</div>', unsafe_allow_html=True)
+            stores = sorted(cdf2.store_id.dropna().unique())
+            sel_stores = st.multiselect(
+                "Store", stores, default=stores, key="drill_stores")
+            ddf = cdf2[cdf2.store_id.isin(sel_stores)]
+            if ddf.empty:
+                st.info("No orders for the selected stores.")
+            else:
+                drill_tbl = (ddf.groupby(
+                    ["city", "store_id",
+                     ddf.week_start.dt.strftime("%Y-%m-%d")
+                     .rename("week_start"), "hour_ist", "band"])
+                    .agg(orders=("customer_id", "size"),
+                         gmv=("gmv", "sum"),
+                         contribution=("contribution", "sum"),
+                         margin_per_order=("contribution", "mean"),
+                         on_time_pct=("on_time",
+                                      lambda s: 100 * s.mean()))
+                    .reset_index()
+                    .sort_values("contribution"))
+                show = drill_tbl.copy()
+                show.columns = ["City", "Store", "Week starting",
+                                "Hour (IST)", "Band", "Orders",
+                                "Gross GMV (₹)", "Contribution (₹)",
+                                "Margin / order (₹)", "On-time %"]
+                st.dataframe(show, width="stretch", hide_index=True,
+                             height=320)
+                st.download_button(
+                    "Download drill-down CSV",
+                    drill_tbl.to_csv(index=False).encode("utf-8"),
+                    file_name="zippto_city_store_week_hour.csv",
+                    mime="text/csv")
 
 # ---------------- Demand & Customer Behaviour ----------------
 with tab_cust:
-    c1, c2 = st.columns(2)
-    with c1:
-        hourly = (f.groupby(["hour_ist", "band"]).size()
+    if not has_data:
+        st.info("No orders in current filter selection.")
+    else:
+        c1, c2 = st.columns(2)
+        with c1:
+            hourly = (f.groupby(["hour_ist", "band"]).size()
+                      .reset_index(name="orders"))
+            fig = px.bar(hourly, x="hour_ist", y="orders", color="band",
+                         color_discrete_map=COL,
+                         labels={"hour_ist": "Hour (IST)", "orders": "Orders",
+                                 "band": ""})
+            chart_box("Hourly order volume", fig)
+        with c2:
+            dow_order = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+            heat = (f.groupby(["dow", "hour_ist"]).size().unstack(fill_value=0)
+                    .reindex([d for d in dow_order
+                              if d in set(f.dow)]))
+            fig = px.imshow(heat, aspect="auto",
+                            color_continuous_scale=["#e0e7ff", "#6366f1",
+                                                    "#1e1b4b"],
+                            labels={"x": "Hour (IST)", "y": "",
+                                    "color": "Orders"})
+            chart_box("Demand heatmap: day of week × hour", fig)
+
+        c1, c2 = st.columns(2)
+        with c1:
+            wk = (base.groupby(["week_start", "band"]).size()
                   .reset_index(name="orders"))
-        fig = px.bar(hourly, x="hour_ist", y="orders", color="band",
+            wk["week"] = wk.week_start.dt.strftime("%d %b")
+            fig = px.bar(wk, x="week", y="orders", color="band",
+                         color_discrete_map=COL,
+                         labels={"orders": "Orders", "week": "Week starting",
+                                 "band": ""})
+            chart_box("Weekly order volume", fig,
+                      "Stacked day/night (ignores day/night filter)")
+        with c2:
+            aov = (base.groupby("band").gmv.mean()
+                   .reindex(["night", "day"]).dropna().reset_index())
+            fig = px.bar(aov, x="band", y="gmv", color="band",
+                         color_discrete_map=COL,
+                         text=aov.gmv.map(inr_compact),
+                         labels={"gmv": "AOV — gross GMV (₹)", "band": ""})
+            fig.update_layout(showlegend=False)
+            fig.update_traces(textposition="outside")
+            chart_box("AOV: night vs day", fig)
+
+        c1, c2 = st.columns(2)
+        with c1:
+            per_cust = f.groupby("customer_id").size()
+            bins = per_cust.clip(upper=6).value_counts().sort_index()
+            dist = pd.DataFrame({
+                "orders_per_customer": [str(int(i)) if i < 6 else "6+"
+                                        for i in bins.index],
+                "customers": bins.values})
+            fig = px.bar(dist, x="orders_per_customer", y="customers",
+                         color_discrete_sequence=[COL["accent"]],
+                         labels={"orders_per_customer":
+                                 "Orders per customer (in filter)",
+                                 "customers": "Customers"})
+            chart_box("Repeat customer distribution", fig,
+                      f"Repeat rate in filter: {repeat_rate(f):.1f}% of "
+                      "distinct customers ordered ≥2 times")
+        with c2:
+            rr = pd.DataFrame([
+                {"band": b, "refund_rate": refund_rate(base[base.band == b])}
+                for b in ["night", "day"] if (base.band == b).any()])
+            fig = px.bar(rr, x="band", y="refund_rate", color="band",
+                         color_discrete_map=COL,
+                         text=rr.refund_rate.map(lambda v: f"{v:.2f}%"),
+                         labels={"refund_rate": "Refund rate %", "band": ""})
+            fig.update_layout(showlegend=False)
+            fig.update_traces(textposition="outside")
+            chart_box("Refund rate: night vs day", fig,
+                      "Refunded GMV (attributed to original order) / gross "
+                      "GMV")
+
+        ot = (base.groupby(["city", "band"]).on_time.mean().mul(100)
+              .reset_index())
+        fig = px.bar(ot, x="city", y="on_time", color="band", barmode="group",
                      color_discrete_map=COL,
-                     labels={"hour_ist": "Hour (IST)", "orders": "Orders",
-                             "band": ""})
-        chart_box("Hourly order volume", fig)
-    with c2:
-        dow_order = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-        heat = (f.groupby(["dow", "hour_ist"]).size().unstack(fill_value=0)
-                .reindex([d for d in dow_order
-                          if d in set(f.dow)]))
-        fig = px.imshow(heat, aspect="auto",
-                        color_continuous_scale=["#e0e7ff", "#6366f1",
-                                                "#1e1b4b"],
-                        labels={"x": "Hour (IST)", "y": "",
-                                "color": "Orders"})
-        chart_box("Demand heatmap: day of week × hour", fig)
+                     labels={"on_time": "On-time %", "city": "", "band": ""})
+        fig.update_layout(yaxis_range=[0, 100])
+        chart_box("On-time delivery by city and band", fig)
+
+# ---------------- Experiment Analysis ----------------
+with tab_exp:
+    exp = load_experiment()
+    m = exp["metrics"]
+    design = exp["design"]
+    econ = exp["economics_per_1000_assigned"]
+    primary = m["night_var_contribution_per_assigned"]
+    freq = m["night_orders_per_assigned"]
+    conv = m["night_conversion_rate"]
+    combined = m["total_var_contribution_per_assigned"]
+    daytime = m["day_contribution_per_assigned"]
+
+    def p_fmt(p):
+        return "p<0.001" if p is not None and p < 0.001 else f"p={p:.3f}"
+
+    def ci_fmt(lo, hi, fmt="{:+,.2f}"):
+        return f"95% CI [{fmt.format(lo)}, {fmt.format(hi)}]"
+
+    # Fixed ITT scope: the readout covers all assigned customers, so the
+    # global order filters do not apply here (city segments below follow
+    # the city filter and are exploratory).
+    st.caption(
+        f"Free-delivery experiment · intention-to-treat over all "
+        f"{indian_group(design['assigned_total'])} assigned customers "
+        f"({indian_group(design['assigned_treatment'])} free delivery vs "
+        f"{indian_group(design['assigned_control'])} control) · customer "
+        f"is the unit of randomisation · global order filters do not "
+        f"apply to this tab")
+
+    st.markdown(
+        f'<div class="verdict"><div class="verdict-main">'
+        f'Free night delivery: {100 * freq["relative_lift"]:+.2f}% night '
+        f'orders, ₹{primary["diff"]:,.2f} variable contribution per '
+        f'assigned customer. Discontinue universal waiver.</div>'
+        f'<div class="verdict-sub">Selected primary outcome — night '
+        f'variable contribution per assigned customer (before allocated '
+        f'fixed store costs): ₹{primary["treatment"]:,.2f} treatment vs '
+        f'₹{primary["control"]:,.2f} control, '
+        f'{100 * primary["relative_lift"]:+.1f}%, '
+        f'{ci_fmt(primary["ci_low"], primary["ci_high"])} '
+        f'₹, {p_fmt(primary["p_value"])}. The lift is repeat frequency, '
+        f'not new buyers: conversion {100 * conv["diff"]:+.2f}pp '
+        f'({p_fmt(conv["p_value"])}, not significant).</div></div>',
+        unsafe_allow_html=True)
+
+    kpi_cards([
+        ("↘", "Primary: variable contribution / assigned",
+         f"₹{primary['diff']:,.2f}",
+         f"{ci_fmt(primary['ci_low'], primary['ci_high'])} · "
+         f"{p_fmt(primary['p_value'])}", "neg"),
+        ("◎", "Night conversion effect",
+         f"{100 * conv['diff']:+.2f}pp",
+         f"{100 * conv['treatment']:.2f}% vs "
+         f"{100 * conv['control']:.2f}% · {p_fmt(conv['p_value'])}, "
+         "not significant", None),
+        ("▦", "Night orders / assigned",
+         f"{100 * freq['relative_lift']:+.2f}%",
+         f"{freq['treatment']:.4f} vs {freq['control']:.4f} · "
+         f"{p_fmt(freq['p_value'])}", "pos"),
+        ("Σ", "Day + night variable / assigned",
+         f"₹{combined['diff']:,.2f}",
+         f"unadjusted {p_fmt(combined['p_value'])} · Holm "
+         f"{p_fmt(combined['p_value_holm'])} — not significant after "
+         "adjustment", "neg"),
+    ])
+
+    def sig_label(metric):
+        if metric.get("p_value_holm") is None:
+            return "Selected primary"
+        if metric["significant_05_holm"]:
+            return "Significant (Holm)"
+        if metric["significant_05"]:
+            return "Not significant after Holm adjustment"
+        return "Not significant"
+
+    score_rows = [
+        ("Night variable contribution / assigned (selected primary)",
+         f"₹{primary['treatment']:,.2f}", f"₹{primary['control']:,.2f}",
+         f"₹{primary['diff']:+,.2f}",
+         f"{100 * primary['relative_lift']:+.1f}%",
+         ci_fmt(primary["ci_low"], primary["ci_high"], "₹{:+,.2f}"),
+         p_fmt(primary["p_value"]), "—", sig_label(primary)),
+        ("Night conversion rate",
+         f"{100 * conv['treatment']:.2f}%",
+         f"{100 * conv['control']:.2f}%",
+         f"{100 * conv['diff']:+.2f}pp", "—",
+         ci_fmt(100 * conv["ci_low"], 100 * conv["ci_high"],
+                "{:+.2f}pp"),
+         p_fmt(conv["p_value"]), p_fmt(conv["p_value_holm"]),
+         sig_label(conv)),
+        ("Night orders / assigned customer",
+         f"{freq['treatment']:.4f}", f"{freq['control']:.4f}",
+         f"{freq['diff']:+.4f}",
+         f"{100 * freq['relative_lift']:+.2f}%",
+         ci_fmt(freq["ci_low"], freq["ci_high"], "{:+.4f}"),
+         p_fmt(freq["p_value"]), p_fmt(freq["p_value_holm"]),
+         sig_label(freq)),
+        ("Night AOV",
+         f"₹{m['night_aov']['treatment']:,.2f}",
+         f"₹{m['night_aov']['control']:,.2f}",
+         f"₹{m['night_aov']['diff']:+,.2f}",
+         f"{100 * m['night_aov']['relative_lift']:+.2f}%",
+         ci_fmt(m["night_aov"]["ci_low"], m["night_aov"]["ci_high"],
+                "₹{:+,.2f}"),
+         p_fmt(m["night_aov"]["p_value"]),
+         p_fmt(m["night_aov"]["p_value_holm"]),
+         sig_label(m["night_aov"])),
+        ("Night GMV / assigned customer",
+         f"₹{m['night_gmv_per_assigned']['treatment']:,.2f}",
+         f"₹{m['night_gmv_per_assigned']['control']:,.2f}",
+         f"₹{m['night_gmv_per_assigned']['diff']:+,.2f}",
+         f"{100 * m['night_gmv_per_assigned']['relative_lift']:+.1f}%",
+         ci_fmt(m["night_gmv_per_assigned"]["ci_low"],
+                m["night_gmv_per_assigned"]["ci_high"], "₹{:+,.2f}"),
+         p_fmt(m["night_gmv_per_assigned"]["p_value"]),
+         p_fmt(m["night_gmv_per_assigned"]["p_value_holm"]),
+         sig_label(m["night_gmv_per_assigned"])),
+        ("Night delivery-fee revenue / assigned",
+         f"₹{m['night_fee_revenue_per_assigned']['treatment']:,.2f}",
+         f"₹{m['night_fee_revenue_per_assigned']['control']:,.2f}",
+         f"₹{m['night_fee_revenue_per_assigned']['diff']:+,.2f}",
+         f"{100 * m['night_fee_revenue_per_assigned']['relative_lift']:+.0f}%",
+         ci_fmt(m["night_fee_revenue_per_assigned"]["ci_low"],
+                m["night_fee_revenue_per_assigned"]["ci_high"],
+                "₹{:+,.2f}"),
+         p_fmt(m["night_fee_revenue_per_assigned"]["p_value"]),
+         p_fmt(m["night_fee_revenue_per_assigned"]["p_value_holm"]),
+         sig_label(m["night_fee_revenue_per_assigned"])),
+        ("Daytime contribution / assigned (cannibalisation check)",
+         f"₹{daytime['treatment']:,.2f}", f"₹{daytime['control']:,.2f}",
+         f"₹{daytime['diff']:+,.2f}",
+         f"{100 * daytime['relative_lift']:+.1f}%",
+         ci_fmt(daytime["ci_low"], daytime["ci_high"], "₹{:+,.2f}"),
+         p_fmt(daytime["p_value"]), p_fmt(daytime["p_value_holm"]),
+         sig_label(daytime)),
+        ("Day + night variable contribution / assigned",
+         f"₹{combined['treatment']:,.2f}",
+         f"₹{combined['control']:,.2f}",
+         f"₹{combined['diff']:+,.2f}",
+         f"{100 * combined['relative_lift']:+.1f}%",
+         ci_fmt(combined["ci_low"], combined["ci_high"], "₹{:+,.2f}"),
+         p_fmt(combined["p_value"]), p_fmt(combined["p_value_holm"]),
+         sig_label(combined)),
+    ]
+    with st.container(border=True):
+        st.markdown('<div class="chart-title">Experiment scorecard '
+                    '(intention-to-treat)</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="chart-sub">Secondary outcomes are exploratory; '
+            'Holm-adjusted p-values control the family-wise error rate '
+            'across them. Relative lift shown only where the control '
+            'base is positive and material.</div>',
+            unsafe_allow_html=True)
+        st.dataframe(pd.DataFrame(score_rows, columns=[
+            "Metric", "Free delivery", "Control", "Difference",
+            "Relative", "95% CI", "p (unadjusted)", "p (Holm)",
+            "Verdict"]), width="stretch", hide_index=True)
+        st.caption(
+            f"Daytime contribution estimate is positive but uncertain "
+            f"(₹{daytime['diff']:+,.2f}/assigned, "
+            f"{p_fmt(daytime['p_value'])}): a partial daytime offset "
+            f"cannot be ruled out, while the combined day+night "
+            f"variable estimate remains negative and is not significant "
+            f"after Holm adjustment. Randomisation checks: SRM "
+            f"χ²={exp['randomisation']['srm_chi2']:.2f} "
+            f"({p_fmt(exp['randomisation']['srm_p_value'])}), max "
+            f"|SMD|={exp['randomisation']['max_abs_smd']:.3f}.")
 
     c1, c2 = st.columns(2)
     with c1:
-        wk = (base.groupby(["week_start", "band"]).size()
-              .reset_index(name="orders"))
-        wk["week"] = wk.week_start.dt.strftime("%d %b")
-        fig = px.bar(wk, x="week", y="orders", color="band",
-                     color_discrete_map=COL,
-                     labels={"orders": "Orders", "week": "Week starting",
-                             "band": ""})
-        chart_box("Weekly order volume", fig,
-                  "Stacked day/night (ignores day/night filter)")
+        weekly = pd.DataFrame(exp["weekly"])
+        weekly["lift_pct"] = 100 * weekly.freq_relative_lift
+        weekly["err_up"] = weekly.freq_ci_high - weekly.freq_diff
+        weekly["err_dn"] = weekly.freq_diff - weekly.freq_ci_low
+        fig = go.Figure()
+        fig.add_bar(
+            x=weekly.week, y=weekly.freq_diff,
+            error_y=dict(type="data", symmetric=False,
+                         array=weekly.err_up, arrayminus=weekly.err_dn),
+            marker_color=COL["accent"],
+            text=weekly.lift_pct.map(lambda v: f"{v:+.1f}%"),
+            textposition="outside",
+            hovertemplate="Week %{x}: %{y:+.4f} orders/assigned "
+                          "(%{text} lift)<extra></extra>")
+        fig.add_hline(y=0, line_dash="dot", line_color=COL["muted"])
+        fig.update_layout(
+            xaxis_title="Week since launch",
+            yaxis_title="Treatment effect: night orders / assigned",
+            showlegend=False)
+        trend = exp["interaction"]["night_orders"]
+        chart_box(
+            "Weekly treatment effect: declining over time", fig,
+            f"Bars: weekly effect with 95% CI; labels: relative lift. "
+            f"Treatment×week trend {trend['treat_x_week_trend']:+.4f}/"
+            f"week ({p_fmt(trend['trend_p_value'])}, customer-clustered "
+            f"SEs). Week 8 is statistically indistinguishable from "
+            f"zero — a declining treatment effect, not proof of a "
+            f"novelty mechanism or permanent disappearance.")
     with c2:
-        aov = (base.groupby("band").gmv.mean()
-               .reindex(["night", "day"]).dropna().reset_index())
-        fig = px.bar(aov, x="band", y="gmv", color="band",
-                     color_discrete_map=COL,
-                     text=aov.gmv.map(inr_compact),
-                     labels={"gmv": "AOV — gross GMV (₹)", "band": ""})
+        per1000 = pd.DataFrame([
+            {"item": "Incremental night GMV",
+             "value": econ["incremental_night_gmv"]},
+            {"item": "Delivery-fee revenue change",
+             "value": econ["change_fee_revenue"]},
+            {"item": "Variable contribution change",
+             "value": econ["change_var_contribution"]},
+            {"item": "Day + night variable change",
+             "value": econ["change_total_var_contribution_day_night"]},
+        ])
+        per1000["sign"] = per1000.value.map(
+            lambda v: "Gain" if v >= 0 else "Loss")
+        fig = px.bar(per1000, x="value", y="item", orientation="h",
+                     color="sign",
+                     color_discrete_map={"Gain": COL["pos"],
+                                         "Loss": COL["neg"]},
+                     text=per1000.value.map(
+                         lambda v: f"₹{v:+,.0f}"),
+                     labels={"value": "₹ per 1,000 assigned (8 weeks)",
+                             "item": "", "sign": ""})
         fig.update_layout(showlegend=False)
         fig.update_traces(textposition="outside")
-        chart_box("AOV: night vs day", fig)
+        chart_box(
+            "Incremental economics per 1,000 assigned", fig,
+            f"+{econ['incremental_night_orders']:.0f} incremental night "
+            f"orders; fee forgone ₹"
+            f"{econ['fee_forgone_per_incremental_order']:,.0f} per "
+            f"incremental order vs variable margin ₹"
+            f"{econ['var_margin_per_night_order_excl_fee']:,.2f}/order "
+            f"excl. fee. Fixed store costs are shared, not incremental "
+            f"to the waiver.")
 
+    with st.container(border=True):
+        st.markdown('<div class="chart-title">Break-even lift for free '
+                    'delivery</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="chart-sub">Incremental order lift needed for '
+            'variable margin on extra orders to cover the fee forgone '
+            'on orders that would have happened anyway</div>',
+            unsafe_allow_html=True)
+        st.progress(
+            min(econ["actual_lift_pct"]
+                / econ["breakeven_incremental_lift_pct"], 1.0),
+            text=f"Actual lift {econ['actual_lift_pct']:.1f}% of "
+                 f"break-even {econ['breakeven_incremental_lift_pct']:.0f}%"
+                 f" — about "
+                 f"{econ['breakeven_incremental_lift_pct'] / econ['actual_lift_pct']:.1f}× "
+                 f"short")
+
+    seg = exp["city_segments_exploratory"]
+    seg_rows = [{
+        "City": city,
+        "Assigned": indian_group(seg[city]["assigned"]),
+        "Orders/assigned effect": f"{seg[city]['freq_diff']:+.4f}",
+        "Variable contribution effect / assigned":
+            f"₹{seg[city]['var_contrib_diff']:+,.2f}",
+    } for city in CITIES if city in cities and city in seg]
     c1, c2 = st.columns(2)
     with c1:
-        per_cust = f.groupby("customer_id").size()
-        bins = per_cust.clip(upper=6).value_counts().sort_index()
-        dist = pd.DataFrame({
-            "orders_per_customer": [str(int(i)) if i < 6 else "6+"
-                                    for i in bins.index],
-            "customers": bins.values})
-        fig = px.bar(dist, x="orders_per_customer", y="customers",
-                     color_discrete_sequence=[COL["accent"]],
-                     labels={"orders_per_customer":
-                             "Orders per customer (in filter)",
-                             "customers": "Customers"})
-        chart_box("Repeat customer distribution", fig,
-                  f"Repeat rate in filter: {repeat_rate(f):.1f}% of "
-                  "distinct customers ordered ≥2 times")
+        with st.container(border=True):
+            st.markdown('<div class="chart-title">City segments '
+                        '(exploratory)</div>', unsafe_allow_html=True)
+            st.markdown(
+                '<div class="chart-sub">Follows the city filter. '
+                'Exploratory only — the variable-contribution effect is '
+                'negative in every city.</div>', unsafe_allow_html=True)
+            if seg_rows:
+                st.dataframe(pd.DataFrame(seg_rows), width="stretch",
+                             hide_index=True)
+            else:
+                st.info("No cities selected.")
     with c2:
-        rr = pd.DataFrame([
-            {"band": b, "refund_rate": refund_rate(base[base.band == b])}
-            for b in ["night", "day"] if (base.band == b).any()])
-        fig = px.bar(rr, x="band", y="refund_rate", color="band",
-                     color_discrete_map=COL,
-                     text=rr.refund_rate.map(lambda v: f"{v:.2f}%"),
-                     labels={"refund_rate": "Refund rate %", "band": ""})
-        fig.update_layout(showlegend=False)
-        fig.update_traces(textposition="outside")
-        chart_box("Refund rate: night vs day", fig,
-                  "Refunded GMV (attributed to original order) / gross "
-                  "GMV")
+        with st.container(border=True):
+            st.markdown('<div class="chart-title">Recommendation'
+                        '</div>', unsafe_allow_html=True)
+            st.markdown(
+                "- **Discontinue universal free night delivery** — it "
+                "buys repeat orders at a variable loss and the effect "
+                "declines over the eight weeks.\n"
+                "- **Test next:** threshold waiver (e.g. free above "
+                "₹699), a reduced ₹10–15 fee, or a Bengaluru-targeted "
+                "waiver specified in advance of that test.\n"
+                "- **Before any long-term waiver:** post-waiver "
+                "retention and rider/store capacity evidence.\n"
+                "- The experiment has no no-nights arm, so it cannot "
+                "establish whether launching night operations itself "
+                "was profitable — only that the universal waiver "
+                "loses money at variable level.")
 
-    ot = (base.groupby(["city", "band"]).on_time.mean().mul(100)
-          .reset_index())
-    fig = px.bar(ot, x="city", y="on_time", color="band", barmode="group",
-                 color_discrete_map=COL,
-                 labels={"on_time": "On-time %", "city": "", "band": ""})
-    fig.update_layout(yaxis_range=[0, 100])
-    chart_box("On-time delivery by city and band", fig)
+with st.expander("Methodology, definitions & the 12 business answers"):
+    _meth = json.loads(
+        (DATA_DIR / "methodology.json").read_text())
+    _dq = _meth["data_quality"]
+    _final = _dq.get("final", {})
+    st.markdown("#### Cleaning reconciliation")
+    st.markdown(
+        f"- Raw rows: **{indian_group(_dq['raw']['raw_rows'])}** → "
+        f"duplicate excess rows removed: "
+        f"**{indian_group(_dq['raw']['duplicate_order_id_extra_rows'])}**"
+        f" → test orders removed sequentially (see audit report) → "
+        f"final cleaned rows: "
+        f"**{indian_group(_final.get('rows', 0))}** "
+        f"(delivered {indian_group(_final.get('status_counts', {}).get('DELIVERED', 0))}).\n"
+        f"- UTC timestamps converted to IST: "
+        f"{indian_group(_dq['timestamps']['utc_rows_converted'])} "
+        f"(legacy_pos `Z` rows); city spellings canonicalised: "
+        f"{indian_group(_dq['cities']['rows_with_noncanonical_spelling'])}"
+        f" rows, 0 unmapped.\n"
+        f"- Full audit: `reports/data_quality_audit.md`; pipeline: "
+        f"`src/data_cleaning.py` with validation tests.")
+    st.markdown("#### Definitions, refund attribution & cost allocation")
+    st.markdown(
+        "- **Night** = 00:00–04:00 IST; **since launch** = on/after "
+        "28 Sep 2026; delivered orders only.\n"
+        "- **Refunds** are separate negative rows linked by "
+        "`original_order_id` and attributed to the original order's "
+        "city, date, band and launch period — never classified by the "
+        "refund row's own timestamp.\n"
+        "- **Contribution** = 22%×(GMV−discount) + delivery fee − "
+        "hourly rider cost − ₹7 packaging − allocated night store "
+        "cost. Night store cost ₹2,300 per night-enabled store per "
+        "night over the complete calendar (896 store-nights, zero "
+        "zero-order store-nights); occupied store-nights allocate to "
+        "their orders, allocated + unallocated reconciles to "
+        "₹20,60,800.\n"
+        "- **Validation:** SQL answers independently recomputed in "
+        "Pandas (`src/validate_answers.py`, "
+        "`src/validate_experiment.py`); automated tests in `tests/`; "
+        "full precision kept until presentation.")
+    st.markdown("#### The 12 business answers (with SQL)")
+    for _q in _meth["questions"]:
+        with st.expander(_q["title"]):
+            st.markdown(_q["body_markdown"])
 
 with st.expander("Metric definitions & scope notes"):
     st.markdown("""
@@ -645,9 +1192,18 @@ with st.expander("Metric definitions & scope notes"):
   filter; break-even also ignores experiment group because fixed store
   cost cannot be split by group. Everything else follows all filters.
 - Waterfall components are observed per-order differences between
-  bands, not causal effects of the delivery-fee waiver (experiment
-  readout is a later module).
+  bands, not causal effects of the delivery-fee waiver.
+- **Experiment Analysis** is a fixed intention-to-treat readout over
+  all assigned customers (selected primary outcome: night variable
+  contribution per assigned customer, before allocated fixed store
+  costs). Global order filters do not apply, except the exploratory
+  city segments, which follow the city filter. Statistics are read
+  from `dashboard/data/experiment_results.json`, generated from
+  Module 4 results — never recomputed in the dashboard.
 """)
 st.caption("Data: committed order-level extract generated by "
-           "src/build_analytics.py from the cleaned analytical model. "
-           "Methodology and SQL: sql/01–03, reports/unit_economics.md.")
+           "src/build_analytics.py from the cleaned analytical model; "
+           "experiment extract generated by "
+           "src/build_dashboard_experiment_extract.py. Methodology and "
+           "SQL: sql/01–04, reports/unit_economics.md, "
+           "reports/experiment_analysis.md.")
