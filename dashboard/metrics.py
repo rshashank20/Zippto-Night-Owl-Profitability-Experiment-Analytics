@@ -121,3 +121,5 @@ def simulate_contribution(aov, discount, fee, rider, orders_per_store_night,
                      if orders_per_store_night else 0.0)
     be = fixed_store_cost / var if var > 0 else None
     return contrib, be
+
+# redeploy trigger
