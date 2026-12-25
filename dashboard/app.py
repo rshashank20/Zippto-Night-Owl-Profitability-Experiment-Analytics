@@ -22,6 +22,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+from ask_the_data import SUGGESTED_QUESTIONS, ask
 from metrics import (NIGHT_STORES_PER_CITY, PACKAGING_COST, break_even,
                      indian_group, inr_compact, night_repeat_rate,
                      refund_rate, repeat_rate, simulate_contribution,
@@ -131,6 +132,25 @@ def load_experiment():
     return json.loads((DATA_DIR / "experiment_results.json").read_text())
 
 
+@st.cache_data
+def load_customer_behaviour():
+    """Bonus 1 extract (generated, never recomputed here)."""
+    return json.loads(
+        (DATA_DIR / "customer_behaviour.json").read_text())
+
+
+@st.cache_data
+def load_forecast():
+    """Bonus 2 extract (generated, never recomputed here)."""
+    return json.loads((DATA_DIR / "forecast.json").read_text())
+
+
+@st.cache_data(show_spinner=False)
+def ask_cached(question):
+    """Bonus 3: deterministic rule-based answer (no LLM, no SQL)."""
+    return ask(question)
+
+
 def kpi_cards(cards):
     """cards: (icon, label, value, context, tone) tone in pos/neg/None."""
     html = ['<div class="kpi-grid">']
@@ -214,9 +234,9 @@ f = base[base.band.isin(bands)]
 has_data = not (f.empty or base.empty)
 if not has_data:
     st.warning("No orders match these filters — use Reset all filters "
-               "above. The Experiment Analysis tab (fixed "
-               "intention-to-treat scope) and methodology remain "
-               "available below.")
+               "above. The Experiment Analysis, Customer Insights & "
+               "Forecast and Ask the Data tabs (fixed scope) and "
+               "methodology remain available below.")
 
 night = base[base.band == "night"]
 day = base[base.band == "day"]
@@ -226,9 +246,10 @@ day = base[base.band == "day"]
 n_nights = int((wi[1] - wi[0] + 1) * 7)
 n_stores = NIGHT_STORES_PER_CITY * max(len(cities), 1)
 
-tab_over, tab_ue, tab_city, tab_cust, tab_exp = st.tabs(
-    ["Executive Overview", "Unit Economics", "City Analysis",
-     "Demand & Customer Behaviour", "Experiment Analysis"])
+tab_over, tab_ue, tab_city, tab_cust, tab_exp, tab_insights, tab_ask = \
+    st.tabs(["Executive Overview", "Unit Economics", "City Analysis",
+             "Demand & Customer Behaviour", "Experiment Analysis",
+             "Customer Insights & Forecast", "Ask the Data"])
 
 # ---------------- Executive Overview ----------------
 with tab_over:
@@ -1130,6 +1151,534 @@ with tab_exp:
                 "was profitable — only that the universal waiver "
                 "loses money at variable level.")
 
+# ---------------- Customer Insights & Forecast (Bonuses 1-2) ----------------
+with tab_insights:
+    cb = load_customer_behaviour()
+    fcst = load_forecast()
+    cohorts = cb["cohorts"]
+    nu, do = cohorts["night_user"], cohorts["day_only"]
+    pre, post = cb["metrics"]["pre"], cb["metrics"]["post"]
+    cmp_pre = cb["comparisons"]["pre_diff_night_minus_day_only"]
+    cmp_post = cb["comparisons"]["post_diff_night_minus_day_only"]
+    did = cb["comparisons"]["diff_in_diff"]
+    cond = cb["sensitivity_conditional_on_day_activity"]["post"]
+    spill = cb["experiment_spillover"]
+
+    st.caption(
+        "Fixed scope — global filters above do not apply to this tab. "
+        "Cohorts over all 42,000 assigned customers: night users "
+        "(≥1 delivered post-launch night order), day-only (≥1 post-launch "
+        "daytime order, no night order), neither (no post-launch order). "
+        "Pre = 3 Aug–27 Sep 2026, post = 28 Sep–22 Nov 2026 (56 days "
+        "each); daytime = 04:00–24:00 IST. Denominators include "
+        "zero-order customers in the period.")
+    st.warning(
+        "**Selection bias — descriptive, not causal.** Cohort membership "
+        "is defined by post-launch night ordering, so who chooses to "
+        "order at night (lifecycle/tenure mix, regression to the mean) "
+        "can produce these gaps with no cannibalisation at all. "
+        "Day-only post daytime activity is 100% by construction, which "
+        "mechanically favours day-only on the extensive margin. "
+        "Bootstrap 95% CIs (5,000 customer resamples) cover sampling "
+        "variation only, not selection bias. Use the randomised "
+        "experiment (below) for the causal fee-waiver spillover "
+        "question; neither source identifies the effect of launching "
+        "night service itself.")
+
+    st.markdown("#### Who are the night users?")
+    kpi_cards([
+        ("◎", "Night users", indian_group(nu["customers"]),
+         f"{100 * nu['share_of_assigned']:.2f}% of 42,000 assigned", None),
+        ("◎", "Day-only customers", indian_group(do["customers"]),
+         f"{100 * do['share_of_assigned']:.2f}% of assigned", None),
+        ("◎", "Neither (no post order)",
+         indian_group(cohorts["neither"]["customers"]),
+         f"{100 * cohorts['neither']['share_of_assigned']:.2f}% of "
+         "assigned · excluded from contrasts", None),
+        ("◐", "Night orders / night user",
+         f"{nu['night_orders_per_customer']:.2f}",
+         f"{indian_group(nu['post_night_orders'])} night orders post-launch",
+         None),
+        ("↗", "Night users active in daytime (post)",
+         f"{100 * nu['with_post_day_order_share']:.2f}%",
+         f"{indian_group(nu['with_post_day_order'])} of "
+         f"{indian_group(nu['customers'])} also ordered daytime", "pos"),
+        ("Σ", "Night contribution / night user",
+         f"₹{nu['post_night_contribution_per_customer']:,.2f}",
+         "post-launch night total per night user (incl. store cost)",
+         "neg"),
+    ])
+
+    # Cohort comparison: post daytime metrics + pre baseline + DiD.
+    def _fmt(v, kind):
+        if kind == "inr":
+            return f"₹{v:,.2f}"
+        if kind == "pct":
+            return f"{100 * v:.2f}%"
+        return f"{v:.3f}"
+
+    def _diff_fmt(d, kind):
+        if kind == "inr":
+            return (f"₹{d['diff']:+,.2f} "
+                    f"[{d['ci_low']:+,.2f}, {d['ci_high']:+,.2f}]")
+        if kind == "pct":
+            return (f"{100 * d['diff']:+.2f}pp "
+                    f"[{100 * d['ci_low']:+.2f}, {100 * d['ci_high']:+.2f}]")
+        return (f"{d['diff']:+.3f} [{d['ci_low']:+.3f}, "
+                f"{d['ci_high']:+.3f}]")
+
+    _rows_spec = [
+        ("Daytime orders / customer", "day_orders_per_customer", "num"),
+        ("Daytime GMV / customer", "day_gmv_per_customer", "inr"),
+        ("Daytime AOV", "aov", "inr"),
+        ("Daytime contribution / customer",
+         "day_contribution_per_customer", "inr"),
+        ("Daytime contribution / order",
+         "day_contribution_per_order", "inr"),
+        ("Active in daytime (≥1 day order)", "active_day_share", "pct"),
+        ("Daytime repeat rate (≥2 day orders)", "repeat_rate", "pct"),
+    ]
+    cohort_rows = [{
+        "Daytime metric": label,
+        "Night users (pre)": _fmt(pre["night_user"][key], kind),
+        "Day-only (pre)": _fmt(pre["day_only"][key], kind),
+        "Pre diff [95% CI]": _diff_fmt(cmp_pre[key], kind),
+        "Night users (post)": _fmt(post["night_user"][key], kind),
+        "Day-only (post)": _fmt(post["day_only"][key], kind),
+        "Post diff [95% CI]": _diff_fmt(cmp_post[key], kind),
+        "Diff-in-diff [95% CI]": _diff_fmt(did[key], kind),
+    } for label, key, kind in _rows_spec]
+    with st.container(border=True):
+        st.markdown('<div class="chart-title">Cohort comparison: daytime '
+                    'behaviour, pre baseline vs post-launch</div>',
+                    unsafe_allow_html=True)
+        st.markdown(
+            '<div class="chart-sub">Night users minus day-only. Night '
+            'users already ordered less in the daytime before launch '
+            '(pre diff −0.276 orders/customer), so part of the post gap '
+            'is pre-existing selection. AOV and contribution/order are '
+            'at parity pre and post — gaps are frequency, not basket '
+            'size or per-order economics. Diff-in-diff is descriptive: '
+            'it does not remove selection on post-launch behaviour or '
+            'differential trends.</div>', unsafe_allow_html=True)
+        st.dataframe(pd.DataFrame(cohort_rows), width="stretch",
+                     hide_index=True)
+
+    c1, c2 = st.columns(2)
+    with c1:
+        prepost = pd.DataFrame([
+            {"period": p, "cohort": c, "orders_per_customer": v}
+            for p, src in [("Pre (3 Aug–27 Sep)", pre),
+                           ("Post (28 Sep–22 Nov)", post)]
+            for c, v in [("Night users",
+                          src["night_user"]["day_orders_per_customer"]),
+                         ("Day-only",
+                          src["day_only"]["day_orders_per_customer"])]])
+        fig = px.bar(prepost, x="period", y="orders_per_customer",
+                     color="cohort", barmode="group",
+                     color_discrete_map={"Night users": COL["night"],
+                                         "Day-only": COL["day"]},
+                     text=prepost.orders_per_customer.map(
+                         lambda v: f"{v:.3f}"),
+                     labels={"orders_per_customer":
+                             "Daytime orders / customer", "period": "",
+                             "cohort": ""})
+        fig.update_traces(textposition="outside")
+        chart_box("Daytime frequency: pre baseline vs post", fig,
+                  "Night users' own daytime frequency is flat pre→post "
+                  "(3.454 → 3.439); the day-only rise is expected from "
+                  "conditioning on post-launch daytime activity")
+    with c2:
+        weekly_cb = pd.DataFrame(cb["weekly_post"])
+        weekly_cb["week_label"] = weekly_cb.week_start.map(
+            lambda d: pd.Timestamp(d).strftime("%d %b"))
+        fig = go.Figure()
+        for col, name, colour in [
+                ("night_user_day_orders_per_customer", "Night users",
+                 COL["night"]),
+                ("day_only_day_orders_per_customer", "Day-only",
+                 COL["day"])]:
+            fig.add_scatter(x=weekly_cb.week_label, y=weekly_cb[col],
+                            mode="lines+markers", name=name,
+                            line=dict(color=colour, width=2.5))
+        fig.update_layout(yaxis_title="Daytime orders / customer / week",
+                          xaxis_title="Week starting")
+        chart_box("Weekly post-launch daytime trend by cohort", fig,
+                  "Gap is stable at ≈0.06–0.07 orders/customer/week; no "
+                  "widening trend over the 8 weeks")
+
+    with st.container(border=True):
+        st.markdown('<div class="chart-title">Extensive margin, not '
+                    'intensity</div>', unsafe_allow_html=True)
+        st.markdown(
+            f"- **{100 * nu['with_post_day_order_share']:.2f}% of night "
+            f"users also ordered in the daytime post-launch** "
+            f"({indian_group(nu['with_post_day_order'])} of "
+            f"{indian_group(nu['customers'])}); "
+            f"{100 * (1 - nu['with_post_day_order_share']):.2f}% had no "
+            "post daytime order, while day-only customers have one by "
+            "definition — that construction drives the headline post "
+            "gap.\n"
+            f"- **Intensity parity among daytime-active customers:** "
+            f"{cond['night_user']['day_orders_per_active_customer']:.3f} "
+            f"daytime orders per active night user vs "
+            f"{cond['day_only']['day_orders_per_active_customer']:.3f} "
+            f"per active day-only customer "
+            f"(diff {cond['diff_night_minus_day_only']['day_orders_per_active_customer']:+.3f}); "
+            f"daytime GMV per active customer "
+            f"₹{cond['night_user']['day_gmv_per_active_customer']:,.0f} "
+            f"vs ₹{cond['day_only']['day_gmv_per_active_customer']:,.0f}; "
+            f"contribution per active customer "
+            f"₹{cond['night_user']['day_contribution_per_active_customer']:,.2f} "
+            f"vs ₹{cond['day_only']['day_contribution_per_active_customer']:,.2f}; "
+            f"repeat among active "
+            f"{100 * cond['night_user']['repeat_rate_among_active']:.2f}% "
+            f"vs {100 * cond['day_only']['repeat_rate_among_active']:.2f}%.\n"
+            "- Read: night users who stay daytime-active order just as "
+            "often and spend just as much as day-only customers. The "
+            "open question is the 13.69% with no post daytime order — "
+            "and the cohort design cannot say whether night ordering "
+            "caused that, or whether lighter daytime customers "
+            "self-selected into night use (they already ordered less "
+            "pre-launch).")
+
+    # Randomised spillover reconciliation (causal for the waiver).
+    def _p(p):
+        return "p<0.001" if p is not None and p < 0.001 else f"p={p:.3f}"
+
+    spill_rows = []
+    for label, key, kind in [
+            ("Night variable contribution / assigned (primary)",
+             "night_var_contribution_per_assigned", "inr"),
+            ("Daytime contribution / assigned (spillover check)",
+             "day_contribution_per_assigned", "inr"),
+            ("Daytime orders / assigned (spillover check)",
+             "day_orders_per_assigned", "num"),
+            ("Day + night variable contribution / assigned (combined)",
+             "total_var_contribution_per_assigned", "inr")]:
+        d = spill[key]
+        fmt = (lambda v: f"₹{v:+,.2f}") if kind == "inr" else \
+            (lambda v: f"{v:+.4f}")
+        spill_rows.append({
+            "Intention-to-treat effect (free vs paid night delivery)":
+                label,
+            "Effect / assigned": fmt(d["diff"]),
+            "95% CI": f"[{fmt(d['ci_low'])}, {fmt(d['ci_high'])}]",
+            "p (unadjusted)": _p(d["p_value"]),
+            "p (Holm)": _p(d["p_value_holm"])
+            if d.get("p_value_holm") is not None else "— (primary)",
+        })
+    with st.container(border=True):
+        st.markdown('<div class="chart-title">Experiment spillover '
+                    'reconciliation (randomised)</div>',
+                    unsafe_allow_html=True)
+        st.markdown(
+            '<div class="chart-sub">Per assigned customer — a different '
+            'denominator from the cohort means above, and causal only '
+            'for the fee waiver (both arms had night service). '
+            f"Reconciles exactly: night ₹{spill['night_var_contribution_per_assigned']['diff']:+,.2f} "
+            f"+ daytime ₹{spill['day_contribution_per_assigned']['diff']:+,.2f} = "
+            f"combined ₹{spill['total_var_contribution_per_assigned']['diff']:+,.2f}.</div>",
+            unsafe_allow_html=True)
+        st.dataframe(pd.DataFrame(spill_rows), width="stretch",
+                     hide_index=True)
+        st.markdown(
+            "- Daytime spillover estimate is **positive but uncertain**: "
+            "+₹5.01/assigned (95% CI [−₹1.07, +₹11.09], p=0.106) — a "
+            "partial daytime offset cannot be ruled out, and this is "
+            "not proof of no spillover.\n"
+            "- The combined day+night variable effect is **−₹7.47/"
+            "assigned and not significant after Holm adjustment "
+            "(Holm p=0.102)**; it already nets any daytime offset "
+            "against the night variable loss, so do not add the "
+            "daytime term to it a second time.\n"
+            "- Cohort description and experiment agree there is no "
+            "evidence daytime-active customers order less intensely; "
+            "they answer different questions (who night users are vs "
+            "what the waiver causes).")
+
+    # ---------------- Forecast (Bonus 2) ----------------
+    st.markdown("#### Night-demand forecast: next 4 weeks")
+    meta = fcst["meta"]
+    st.caption(
+        f"Fixed scope — global filters do not apply. History "
+        f"{meta['history_start']} to {meta['history_end']} (56 nights); "
+        f"forecast {meta['forecast_start']} to {meta['forecast_end']}. "
+        f"Model per city selected by lowest rolling-origin backtest "
+        f"WAPE (rule stated before results); overall = sum of selected "
+        f"city forecasts. Regime assumption: {meta['regime_assumption']}")
+    overall_4wk = [s for s in fcst["scenarios"]
+                   if s["city"] == "Overall"
+                   and s["period"] == "4-week total"
+                   and s["scenario"] == "baseline"][0]
+    kpi_cards([
+        ("▦", "Forecast night orders (4 weeks, overall)",
+         indian_group(round(overall_4wk["orders"])),
+         "baseline, sum of selected city models", None),
+        ("◐", "Orders / store-night (overall)",
+         f"{overall_4wk['orders_per_store_night']:.1f}",
+         f"vs break-even "
+         f"{fcst['unit_economics']['Overall']['break_even_orders_per_store_night']:.1f}",
+         "neg"),
+        ("Σ", "Projected contribution (4 weeks)",
+         inr_compact(overall_4wk["projected_contribution_inr"]),
+         "baseline; variable margin and ₹2,300/store-night held at "
+         "historical unit economics", "neg"),
+        ("◎", "Selected models",
+         " · ".join(f"{c[:4]}: "
+                    f"{fcst['selected_models'][c]['model'].replace('_', ' ')}"
+                    for c in CITIES),
+         "lowest backtest WAPE per city (see table below)", None),
+    ])
+
+    fc_city = st.selectbox(
+        "Forecast scope", ["Overall"] + CITIES, key="fc_city",
+        help="Overall is the bottom-up sum of the selected city models.")
+    hist_dates = pd.to_datetime(fcst["history"]["dates"])
+    fc_dates = pd.to_datetime(fcst["forecast_daily"]["dates"])
+    series = fcst["forecast_daily"]["series"][fc_city]
+    fig = go.Figure()
+    fig.add_scatter(
+        x=list(fc_dates) + list(fc_dates[::-1]),
+        y=list(series["hi80"]) + list(series["lo80"][::-1]),
+        fill="toself", fillcolor="rgba(99,102,241,0.18)",
+        line=dict(width=0), name="approximate heuristic residual-based interval (nominal 80%; coverage not empirically validated)",
+        hoverinfo="skip")
+    fig.add_scatter(x=hist_dates,
+                    y=fcst["history"]["series"][fc_city],
+                    mode="lines", name="Actual night orders",
+                    line=dict(color=COL["day"], width=2))
+    fig.add_scatter(x=fc_dates, y=series["point"], mode="lines",
+                    name=f"Forecast ({series['model'].replace('_', ' ')})",
+                    line=dict(color=COL["accent"], width=2.5,
+                              dash="dash"))
+    fig.add_vline(x=fc_dates[0], line_dash="dot",
+                  line_color=COL["muted"])
+    fig.update_layout(yaxis_title="Night orders / day", xaxis_title="")
+    chart_box(f"Actual vs forecast night orders — {fc_city}", fig,
+              "Daily orders; shaded band is an approximate heuristic residual-based interval (nominal 80%; coverage not empirically validated). Backtest observes 7-day horizons — weeks 2–4 "
+              "extrapolate the same model and intervals widen by "
+              "√week as an assumption")
+
+    weekly_fc = pd.DataFrame(fcst["forecast_weekly"])
+    weekly_rows = [{
+        "City": r.city,
+        "Week": f"Week {int(r.week)} (from {r.period_start})",
+        "Model": str(r.model).replace("_", " "),
+        "Forecast orders": f"{r.forecast_orders:,.1f}",
+        "Approx. heuristic interval (nominal 80%)": f"[{r.pi80_low:,.1f}, {r.pi80_high:,.1f}]",
+        "Orders / store-night": f"{r.orders_per_store_night:.1f}",
+        "Break-even / store-night":
+            f"{r.break_even_orders_per_store_night:.1f}",
+        "Gap vs break-even":
+            f"{r.gap_orders_per_store_night:+.1f} "
+            f"({r.gap_pct_of_break_even:+.1f}%)",
+        "Projected contribution":
+            f"₹{r.projected_contribution_inr:+,.0f}",
+    } for r in weekly_fc.itertuples()]
+    with st.container(border=True):
+        st.markdown('<div class="chart-title">4-week forecast by city '
+                    'and week (approximate heuristic residual-based interval, nominal 80%; coverage not empirically validated)</div>',
+                    unsafe_allow_html=True)
+        st.markdown(
+            '<div class="chart-sub">Every city is forecast below its '
+            'break-even density in every week at unchanged unit '
+            'economics; Bengaluru is closest.</div>',
+            unsafe_allow_html=True)
+        st.dataframe(pd.DataFrame(weekly_rows), width="stretch",
+                     hide_index=True, height=320)
+
+    c1, c2 = st.columns(2)
+    with c1:
+        be_fc = pd.DataFrame([
+            {"city": c,
+             "Forecast orders / store-night":
+                 [s for s in fcst["scenarios"] if s["city"] == c
+                  and s["period"] == "4-week total"
+                  and s["scenario"] == "baseline"][0]
+                 ["orders_per_store_night"],
+             "Break-even orders / store-night":
+                 fcst["unit_economics"][c]
+                 ["break_even_orders_per_store_night"]}
+            for c in CITIES])
+        fig = go.Figure()
+        fig.add_bar(x=be_fc.city,
+                    y=be_fc["Forecast orders / store-night"],
+                    name="Forecast (4-week avg)",
+                    marker_color=COL["day"],
+                    text=be_fc["Forecast orders / store-night"].map(
+                        lambda v: f"{v:.1f}"), textposition="outside")
+        fig.add_scatter(x=be_fc.city,
+                        y=be_fc["Break-even orders / store-night"],
+                        mode="markers", name="Break-even",
+                        marker=dict(color=COL["neg"], size=11,
+                                    symbol="diamond"))
+        fig.update_layout(yaxis_title="Orders / store-night")
+        chart_box("Forecast density vs break-even by city", fig,
+                  "Break-even at historical variable contribution/order "
+                  "and ₹2,300 fixed cost/store-night")
+    with c2:
+        val = pd.DataFrame(fcst["validation"])
+        val_city = val[val.scope == "city"]
+        wape = val_city.pivot(index="city", columns="model",
+                              values="wape_pct")
+        sel = {(r.city, r.model) for r in val_city.itertuples()
+               if r.selected_for_city}
+        wape_rows = []
+        for city in CITIES:
+            row = {"City": city}
+            for model in ["ses", "holt", "dow_regression",
+                          "historical_average", "seasonal_naive"]:
+                v = wape.loc[city, model]
+                row[model.replace("_", " ")] = (
+                    f"{v:.2f}% ★" if (city, model) in sel
+                    else f"{v:.2f}%")
+            wape_rows.append(row)
+        with st.container(border=True):
+            st.markdown('<div class="chart-title">Model comparison: '
+                        'backtest WAPE by city</div>',
+                        unsafe_allow_html=True)
+            st.markdown(
+                '<div class="chart-sub">Rolling-origin backtest, 28 '
+                'forecast days per city/model; ★ = selected (lowest '
+                'WAPE, pre-stated rule). Overall bottom-up WAPE '
+                '3.51% (SES components) vs direct overall 3.31% — '
+                'overall forecast is still the sum of selected city '
+                'models, per the selection rule.</div>',
+                unsafe_allow_html=True)
+            st.dataframe(pd.DataFrame(wape_rows), width="stretch",
+                         hide_index=True)
+
+    scen_rows = []
+    for city in CITIES + ["Overall"]:
+        row = {"City": city}
+        for scen in ["pessimistic", "baseline", "optimistic"]:
+            s = [x for x in fcst["scenarios"] if x["city"] == city
+                 and x["period"] == "4-week total"
+                 and x["scenario"] == scen][0]
+            row[f"{scen.title()} orders"] = f"{s['orders']:,.0f}"
+            row[f"{scen.title()} contribution"] = \
+                f"₹{s['projected_contribution_inr']:+,.0f}"
+        scen_rows.append(row)
+    with st.container(border=True):
+        st.markdown('<div class="chart-title">Scenarios (conditional — '
+                    'not guarantees)</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="chart-sub">Pessimistic / optimistic are the '
+            'nominal-80% heuristic residual-based interval bounds (coverage not empirically validated) summed over 4 weeks, '
+            'conditional on unchanged unit economics and the current '
+            'mixed waiver regime. Even the optimistic bound stays '
+            'contribution-negative overall.</div>',
+            unsafe_allow_html=True)
+        st.dataframe(pd.DataFrame(scen_rows), width="stretch",
+                     hide_index=True)
+
+    ws = fcst["waiver_sensitivity"]
+    st.warning(
+        f"**Waiver sensitivity — the forecast assumes the current "
+        f"mixed regime continues** (free delivery for the treatment arm "
+        f"only). Removing the waiver for everyone implies "
+        f"{ws['if_waiver_removed_for_all']['demand_change_pct']:+.2f}% "
+        f"night demand (≈{ws['if_waiver_removed_for_all']['implied_4wk_orders']:,.0f} "
+        f"orders/4 weeks); extending it to everyone implies "
+        f"{ws['if_waiver_extended_to_all']['demand_change_pct']:+.2f}% "
+        f"(≈{ws['if_waiver_extended_to_all']['implied_4wk_orders']:,.0f}). "
+        f"Assumptions: {ws['assumptions']} So the baseline forecast is "
+        "not a forecast under the recommended discontinue-the-waiver "
+        "policy — demand would be lower and fee revenue higher.")
+    with st.expander("Forecast & cohort caveats and definitions"):
+        for caveat in cb["caveats"] + fcst["caveats"]:
+            st.markdown(f"- {caveat}")
+        st.markdown(
+            f"- Contribution: {cb['definitions']['contribution_formula']}\n"
+            f"- Cohort denominator: {cb['definitions']['denominator']}\n"
+            f"- Forecast selection rule: {meta['selection_rule']}")
+
+# ---------------- Ask the Data (Bonus 3) ----------------
+with tab_ask:
+    st.caption(
+        "Fixed scope — global filters above do not apply; answers are "
+        "computed over the full since-launch window. Mode disclosure: "
+        "deterministic rule-based, no LLM, no SQL executed. Questions "
+        "are matched to known intents and answered from the committed "
+        "extracts; unsupported or blocked questions are refused rather "
+        "than guessed.")
+    st.markdown("#### Suggested questions")
+    _clicked = None
+    _cols = st.columns(3)
+    for _i, _q in enumerate(SUGGESTED_QUESTIONS):
+        if _cols[_i % 3].button(_q, key=f"ask_suggested_{_i}",
+                                width="stretch"):
+            _clicked = _q
+
+    if "ask_history" not in st.session_state:
+        st.session_state["ask_history"] = []
+
+    def _ask_and_store(question):
+        question = (question or "").strip()
+        if not question:
+            return
+        try:
+            result = ask_cached(question)
+        except Exception:  # never surface a traceback for a question
+            result = {
+                "intent": "unsupported",
+                "answer": "I couldn't answer that from the committed "
+                          "extracts, so I won't guess a number. Try one "
+                          "of the suggested questions above.",
+                "interpretation": "The question could not be matched "
+                                  "to a supported deterministic intent.",
+                "source": "n/a",
+                "definition": "Deterministic rule-based matching; "
+                              "no LLM, no SQL executed.",
+                "uncertainty": "Unsupported questions are refused "
+                               "rather than estimated.",
+                "mode": "deterministic rule-based (no LLM)",
+            }
+        st.session_state["ask_history"].append(
+            {"question": question, "result": result})
+
+    if _clicked:
+        _ask_and_store(_clicked)
+
+    if st.session_state["ask_history"]:
+        if st.button("Clear conversation", key="ask_clear"):
+            st.session_state["ask_history"] = []
+            st.rerun()
+        for _turn in st.session_state["ask_history"]:
+            with st.chat_message("user"):
+                st.markdown(_turn["question"])
+            _res = _turn["result"]
+            with st.chat_message("assistant"):
+                st.markdown(_res.get("answer", ""))
+                if _res.get("interpretation"):
+                    st.markdown(f"**Interpretation:** "
+                                f"{_res['interpretation']}")
+                with st.expander("Source, definition & uncertainty"):
+                    st.markdown(f"- **Source:** {_res.get('source', 'n/a')}")
+                    st.markdown(f"- **Definition:** "
+                                f"{_res.get('definition', 'n/a')}")
+                    st.markdown(f"- **Uncertainty:** "
+                                f"{_res.get('uncertainty', 'n/a')}")
+                    st.markdown(f"- **Mode:** {_res.get('mode', '')} — "
+                                "deterministic rule-based, no LLM, "
+                                "no SQL executed")
+                    if _res.get("intent"):
+                        st.markdown(f"- **Matched intent:** "
+                                    f"`{_res['intent']}`")
+    else:
+        st.info("Pick a suggested question or type your own below. "
+                "Every answer shows its source, definition and "
+                "uncertainty; questions outside the supported intents "
+                "(and SQL / prompt-injection style input) are refused "
+                "gracefully instead of being guessed.")
+    _typed = st.chat_input(
+        "Ask about night profitability, cities, the experiment, "
+        "customers or the forecast…", key="ask_chat_input")
+    if _typed:
+        _ask_and_store(_typed)
+        st.rerun()
+
 with st.expander("Methodology, definitions & the 12 business answers"):
     _meth = json.loads(
         (DATA_DIR / "methodology.json").read_text())
@@ -1200,6 +1749,15 @@ with st.expander("Metric definitions & scope notes"):
   city segments, which follow the city filter. Statistics are read
   from `dashboard/data/experiment_results.json`, generated from
   Module 4 results — never recomputed in the dashboard.
+- **Customer Insights & Forecast** is fixed scope (global filters do
+  not apply): cohort contrasts are descriptive and self-selected, not
+  causal; the randomised spillover rows are causal only for the fee
+  waiver. The 4-week forecast assumes the current mixed waiver regime
+  and unchanged unit economics continue; scenarios are conditional on
+  the approximate heuristic residual-based interval (nominal 80%; coverage not empirically validated), not guarantees.
+- **Ask the Data** is deterministic rule-based — no LLM, no SQL
+  executed. It matches questions to known intents over the committed
+  extracts and refuses unsupported or blocked questions.
 """)
 st.caption("Data: committed order-level extract generated by "
            "src/build_analytics.py from the cleaned analytical model; "
