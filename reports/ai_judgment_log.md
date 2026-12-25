@@ -56,7 +56,7 @@ Decisions where the analysis, not the brief, determined the treatment:
    Allocation spreads one fixed total over orders, so the group that
    orders more mechanically bears more of it - treating that as a
    waiver cost would double-count a sunk shared cost.
-9. **Demand lift is repeat frequency, not new buyers, and it decays.**
+9. **Demand lift is repeat frequency, with no statistically detectable increase in conversion, and it decays.**
    Overall night conversion does not differ significantly between
    groups while orders per assigned customer rise, and the weekly
    effect falls to about zero by week 8 (treatment-by-week interaction
@@ -107,3 +107,12 @@ Decisions where the analysis, not the brief, determined the treatment:
     and reset uses an `on_click` callback. Functional tests cover
     reset, combined filters, empty selections and store drill-down;
     see `reports/dashboard_qa.md`.
+
+14. **Final report generation (Day 5).** `src/build_report.py` reads the
+    validated JSON outputs (business answers, data-quality counts, unit
+    economics, experiment results) and the SQL file directly, so PDF
+    numbers/charts cannot be hand-typed into drift. Every PDF page was
+    rendered and visually inspected; fixes applied for bold-font mapping,
+    p-value column wrapping, chart legend overlap and screenshot aspect
+    ratio. CFO memo is generated from the same source for page 2 of the
+    report and the standalone one-page PDF.

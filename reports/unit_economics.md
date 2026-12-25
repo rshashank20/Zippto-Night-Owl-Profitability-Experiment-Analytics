@@ -44,8 +44,8 @@ Refunds are **not** in the primary formula (see sensitivity below).
 | Gurugram | 5,239 | -50.65 | 25,770 | +97.63 | 23.4 |
 | Hyderabad | 5,061 | -52.14 | 25,581 | +97.14 | 22.6 |
 
-Day economics are near-identical across cities. Night losses are a
-**density** story, not a basket story: night AOV differs by under Rs 7
+Day economics are near-identical across cities. Night losses reflect
+insufficient order **density** as the largest driver (smaller baskets and higher rider costs also contribute): night AOV differs by under Rs 7
 across cities, but Bengaluru/Mumbai spread the same Rs 5,15,200 city
 store cost over roughly double the night orders of Gurugram/Hyderabad.
 Allocated store cost per night order: Bengaluru Rs 51.16, Mumbai
@@ -65,7 +65,7 @@ Rs 57.42, Gurugram Rs 98.34, Hyderabad Rs 101.80.
 | **Contribution** | **-21.52** | **+97.17** | **-118.70** |
 
 The store allocation is 59% of the gap; rider premium 20%; lower basket
-19%. Discounts are not the problem (night discounts are slightly lower).
+19%. Discounts partly offset the gap: a favourable Rs 0.20/order discount difference (drag Rs 2.38 night vs Rs 2.58 day).
 
 Delivery-fee caution: the Rs 3.42 gap is only the **observed difference
 between average daytime and nighttime delivery fees**, not the causal
@@ -129,19 +129,26 @@ original order) gives night **-Rs 24.36/order** and day
 relative to day. Assumption flagged: if delivery fees were also refunded
 on full refunds (only 66 of 10,005), the effect is negligible.
 
-## Preliminary recommendation
+## Recommendation (updated after Module 4 experiment readout)
 
 Do not judge nights as one block. Bengaluru is ~break-even and Mumbai
-close; keep both and push density (the free-delivery lift is +14.9% in
-night orders per assigned user - experiment module will test whether
-that volume is worth its fee cost). Gurugram and Hyderabad lose
-~Rs 50/order at half the density: consolidate to fewer night stores or
-pause nights there until demand density roughly doubles. Re-price the
-night fee rather than discounting: average night delivery fee collected
-is Rs 11.58/order (Rs 25 control, Rs 0 treatment; Rs 15 by day) against
-a hole of Rs 21.52/order. Whether ending or keeping the waiver helps is
-a causal question for the Module 4 experiment readout, not something
-the observed Rs 3.42 day-vs-night fee difference can answer.
+close; keep both and push density through operations and pricing, not
+through universal free delivery. The Module 4 experiment readout
+(`reports/experiment_analysis.md`) tested the waiver directly: it lifts
+night orders per assigned customer by +14.9%, but night variable
+contribution per assigned customer falls by Rs 12.48 over 8 weeks
+(95% CI [-14.16, -10.80]) before any fixed store cost, and break-even
+needs roughly a 67% lift. So end the universal waiver; any future
+waiver should be a targeted test (basket threshold, reduced fee, or
+near-break-even city) with variable contribution per assigned customer
+declared as the primary outcome before launch.
+Gurugram and Hyderabad lose ~Rs 50/order at half the density:
+consolidate to fewer night stores or pause nights there until demand
+density roughly doubles. Re-price the night fee rather than
+discounting: average night delivery fee collected is Rs 11.58/order
+(Rs 25 control, Rs 0 treatment; Rs 15 by day) against a hole of
+Rs 21.52/order. The observed Rs 3.42 day-vs-night fee difference is
+not the waiver's causal effect; that estimate comes from Module 4.
 
 ## Assumptions and limitations
 

@@ -1,8 +1,27 @@
 # Zippto Night Owl - Profitability & Experiment Analytics
 
-India AI Open Round 2 (Data Analyst, Gen AI - Build): are late-night
-(00:00-04:00 IST) grocery orders making or losing money, and did free
-night delivery change behaviour?
+**Business problem:** Are late-night (00:00-04:00 IST) grocery orders making
+or losing money, and did free night delivery change behaviour enough to pay
+for itself?
+
+**Key findings:** Night contribution **-Rs 21.52/order** vs day **+Rs 97.17**
+(density 32.7 vs 47.2 break-even orders/store-night). Free delivery lifts
+night orders/assigned customer **+14.85%** but cuts night variable
+contribution by **Rs 12.48/assigned customer** (95% CI [-14.16, -10.80]);
+break-even needs ~67% lift. Bengaluru/Mumbai nights are near break-even;
+Hyderabad/Gurugram lose heavily. **Decision: end the blanket waiver, keep
+nights selectively.**
+
+- **Dashboard (live):** https://zippto-night-owl-profitability-experiment.streamlit.app/
+- **Final report:** [reports/Zippto_Night_Owl_Analysis.pdf](reports/Zippto_Night_Owl_Analysis.pdf)
+- **CFO memo (1 page):** [reports/CFO_Memo.pdf](reports/CFO_Memo.pdf) / [reports/cfo_memo.md](reports/cfo_memo.md)
+- **Repository:** https://github.com/rshashank20/Zippto-Night-Owl-Profitability-Experiment-Analytics
+
+**Reproduce:** place raw dataset in `data/raw/`, run `src/data_cleaning.py`,
+`src/build_analytics.py`, `src/experiment_analysis.py`, validators
+`src/validate_*.py`, `python -m pytest tests/ -q`, and
+`python src/build_report.py` (needs reportlab + matplotlib) for the PDFs.
+**Stack:** Python, DuckDB SQL, Pandas, Streamlit/Plotly, ReportLab.
 
 ## Status
 
@@ -24,9 +43,15 @@ night delivery change behaviour?
   https://zippto-night-owl-profitability-experiment.streamlit.app/
 - **Module 4 (done): experiment analysis** - free night delivery lifts
   night orders/assigned customer but variable contribution per assigned
-  customer falls; the demand effect declines over 8 weeks and is indistinguishable from zero by week 8, while combined day+night variable contribution also falls. See
+  customer falls; the demand effect declines over 8 weeks and is indistinguishable from zero by week 8, while the combined day+night variable estimate remains negative (unadjusted p = 0.020, Holm p = 0.102; daytime offset positive but uncertain). See
   `reports/experiment_analysis.md`.
-- Later modules: CFO memo.
+- **Module 5 (done): dashboard enhancements** - Experiment Analysis
+  tab, break-even simulator and drill-downs; see
+  `reports/dashboard_qa.md`.
+- **Final report + CFO memo (done):** `reports/final_report.md`
+  (one-page answer, method, limitations) and `reports/cfo_memo.md`
+  (keep Bengaluru/Mumbai nights, consolidate/pause Hyderabad/
+  Gurugram, end universal free delivery).
 
 ## Layout
 
@@ -51,6 +76,11 @@ reports/unit_economics.md          margin analysis, waterfall, recommendation
 reports/business_answers.md        12 answers with exact SQL
 reports/data_quality_audit.md      audit table, schemas, limitations
 reports/experiment_analysis.md     Module 4 readout, scorecard, recommendation
+reports/final_report.md            one-page answer, method, limitations
+reports/Zippto_Night_Owl_Analysis.pdf  full analytical report (M1-M7)
+reports/CFO_Memo.pdf               standalone one-page CFO memo
+reports/cfo_memo.md                decision memo for the CFO
+reports/ai_judgment_log.md         judgment calls and audit corrections
 reports/figures/                   Module 4 charts (CI, novelty, economics)
 dashboard/app.py                   Streamlit dashboard (extract in dashboard/data/)
 data/raw/                          competition dataset (not committed)
