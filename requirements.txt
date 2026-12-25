@@ -9,3 +9,5 @@ streamlit
 plotly
 scipy
 matplotlib
+reportlab
+Pillow
