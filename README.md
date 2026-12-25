@@ -13,8 +13,8 @@ Hyderabad/Gurugram lose heavily. **Decision: end the blanket waiver, keep
 nights selectively.**
 
 - **Dashboard (live):** https://zippto-night-owl-profitability-experiment.streamlit.app/
-- **Final report:** [Zippto_Night_Owl_Analysis.pdf](https://muse.ai/files/1353698171156154/1442296821310548/hxy9m2dz53z2srk2qtncnniz/Zippto_Night_Owl_Analysis.pdf) (also regenerable via `python src/build_report.py`)
-- **CFO memo (1 page):** [CFO_Memo.pdf](https://muse.ai/files/1353698171156154/2636069960235457/0llh0n62e61hqk1cpn4nmp0w/CFO_Memo.pdf) / [reports/cfo_memo.md](reports/cfo_memo.md)
+- **Final report:** [Zippto_Night_Owl_Analysis.pdf](reports/Zippto_Night_Owl_Analysis%20%282%29.pdf) (also regenerable via `python src/build_report.py`)
+- **CFO memo (1 page):** [CFO_Memo.pdf](reports/CFO_Memo%20%282%29.pdf) / [reports/cfo_memo.md](reports/cfo_memo.md)
 - **Repository:** https://github.com/rshashank20/Zippto-Night-Owl-Profitability-Experiment-Analytics
 
 **Bonus modules (done):** daytime customer behaviour (Bonus 1), 4-week
