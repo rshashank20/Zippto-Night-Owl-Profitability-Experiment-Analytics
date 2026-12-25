@@ -1,0 +1,31 @@
+scope,city,model,n_forecast_days,mae,rmse,wape_pct,bias_orders,bias_pct,selected_for_city,final_alpha,final_beta
+city,Bengaluru,ses,28,10.4591,13.4125,6.0457,-0.0042,-0.0025,True,0.2,
+city,Bengaluru,holt,28,10.7216,14.1608,6.1975,3.2556,1.8818,False,0.15,0.3
+city,Bengaluru,dow_regression,28,11.6191,14.2081,6.7163,-6.681,-3.8618,False,,
+city,Bengaluru,historical_average,28,12.567,16.5812,7.2641,10.5854,6.1187,False,,
+city,Bengaluru,seasonal_naive,28,14.8571,17.6979,8.5879,-0.0714,-0.0413,False,,
+city,Mumbai,historical_average,28,11.9509,15.2709,7.5741,3.32,2.1041,True,,
+city,Mumbai,ses,28,12.1179,15.3168,7.68,0.0887,0.0562,False,0.05,
+city,Mumbai,seasonal_naive,28,13.5357,16.9295,8.5785,-1.3214,-0.8375,False,,
+city,Mumbai,dow_regression,28,14.4912,18.0733,9.1841,-8.8951,-5.6374,False,,
+city,Mumbai,holt,28,23.2759,33.2581,14.7516,-13.7783,-8.7323,False,0.1,0.15
+city,Gurugram,ses,28,6.3158,8.0959,6.8891,1.7543,1.9135,True,0.05,
+city,Gurugram,historical_average,28,6.3429,8.0783,6.9186,2.9095,3.1736,False,,
+city,Gurugram,dow_regression,28,7.4551,9.3829,8.1318,1.982,2.1619,False,,
+city,Gurugram,seasonal_naive,28,8.3571,10.5458,9.1157,1.3571,1.4803,False,,
+city,Gurugram,holt,28,15.8232,23.7925,17.2594,-8.6237,-9.4065,False,0.15,0.75
+city,Hyderabad,dow_regression,28,7.8329,9.2293,8.9482,-3.2833,-3.7508,True,,
+city,Hyderabad,ses,28,8.0174,10.6386,9.159,-2.2063,-2.5204,False,0.15,
+city,Hyderabad,historical_average,28,8.2756,10.0518,9.454,4.5677,5.2181,False,,
+city,Hyderabad,seasonal_naive,28,9.1071,11.8578,10.4039,0.8214,0.9384,False,,
+city,Hyderabad,holt,28,9.4735,12.5465,10.8225,-4.6011,-5.2563,False,0.15,0.6
+overall_bottom_up,Overall (bottom-up),ses,28,17.9093,23.0178,3.5116,-0.3675,-0.0721,False,0.15,
+overall_bottom_up,Overall (bottom-up),seasonal_naive,28,18.6429,24.9585,3.6555,0.7857,0.1541,False,,
+overall_bottom_up,Overall (bottom-up),dow_regression,28,22.8429,26.9349,4.479,-16.8774,-3.3093,False,,
+overall_bottom_up,Overall (bottom-up),historical_average,28,23.4828,29.9681,4.6045,21.3826,4.1927,False,,
+overall_bottom_up,Overall (bottom-up),holt,28,27.3418,33.5999,5.3611,-23.7476,-4.6564,False,0.15,0.2
+overall_direct,Overall (direct),ses,28,16.8646,22.0551,3.3068,2.2925,0.4495,False,0.15,
+overall_direct,Overall (direct),seasonal_naive,28,18.6429,24.9585,3.6555,0.7857,0.1541,False,,
+overall_direct,Overall (direct),dow_regression,28,22.8429,26.9349,4.479,-16.8774,-3.3093,False,,
+overall_direct,Overall (direct),historical_average,28,23.4828,29.9681,4.6045,21.3826,4.1927,False,,
+overall_direct,Overall (direct),holt,28,27.1025,33.1987,5.3142,-11.7929,-2.3123,False,0.15,0.2

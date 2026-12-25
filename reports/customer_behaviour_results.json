@@ -1,0 +1,1109 @@
+{
+  "metadata": {
+    "generated_by": "src/customer_behaviour.py (sql/01 + sql/05 DuckDB views)",
+    "question": "Do post-launch night users behave differently in the daytime from day-only users?",
+    "descriptive_not_causal": true,
+    "definitions": {
+      "night": "00:00 <= IST < 04:00",
+      "daytime": "04:00 <= IST < 24:00 (not night)",
+      "launch": "2026-09-28",
+      "pre_window": {
+        "start": "2026-08-03",
+        "end": "2026-09-27",
+        "days": 56
+      },
+      "post_window": {
+        "start": "2026-09-28",
+        "end": "2026-11-22",
+        "days": 56
+      },
+      "cohorts": {
+        "night_user": ">=1 delivered post-launch night order",
+        "day_only": ">=1 delivered post-launch daytime order and no post-launch night order",
+        "neither": "no delivered post-launch order"
+      },
+      "denominator": "cohort customers, including zero-order customers in the period (AOV and contribution/order are ratios of totals)",
+      "repeat": ">=2 daytime orders in the period",
+      "contribution_formula": "0.22*(gmv-discount)+delivery_fee-rider_cost(hour)-7-allocated night store cost (Rs 2,300/store-night, post-launch night orders only; daytime orders carry none)"
+    },
+    "bootstrap": {
+      "unit": "customer (resampled within cohort; same customers pre and post)",
+      "reps": 5000,
+      "seed": 42,
+      "ci": "percentile 95%",
+      "note": "CIs cover sampling variation only, not selection bias."
+    },
+    "caveats": [
+      "Cohorts are self-selected by post-launch behaviour: descriptive contrasts, not causal effects of night ordering.",
+      "Pre-launch baseline gaps show night users already differed before launch; diff-in-diff does not remove selection on post-launch behaviour or differential trends.",
+      "The randomised experiment identifies free-vs-paid night delivery, not launching night service (both arms had it), and uses per-assigned denominators.",
+      "Neither/inactive customers are reported for the partition but excluded from the night-vs-day-only contrasts.",
+      "Day-only post daytime activity is 100% by construction while night users can have zero post daytime orders: headline post gaps mechanically favour day-only on the extensive margin (see sensitivity_conditional_on_day_activity)."
+    ]
+  },
+  "reconciliation": {
+    "delivered_orders": 316981,
+    "first_delivered_date": "2026-08-03",
+    "last_delivered_date": "2026-11-22",
+    "delivered_outside_windows": 0,
+    "pre_launch_night_orders": 0,
+    "pre_window_days_with_delivered_orders": 56,
+    "post_window_days_with_delivered_orders": 56,
+    "assigned_customers": 42000,
+    "cohort_partition_sum": 42000,
+    "post_day_orders_total": 144383,
+    "post_night_orders_total": 29343
+  },
+  "cohorts": {
+    "night_user": {
+      "customers": 8968,
+      "share_of_assigned": 0.21352380952380953,
+      "post_night_orders": 29343,
+      "night_orders_per_customer": 3.2719669937555755,
+      "post_night_gmv_per_customer": 1554.4329014272973,
+      "post_night_contribution_per_customer": -70.41853586083853,
+      "with_post_day_order": 7740,
+      "with_post_day_order_share": 0.8630686886708296,
+      "by_experiment_group": {
+        "control": 4426,
+        "free_delivery": 4542
+      }
+    },
+    "day_only": {
+      "customers": 28612,
+      "share_of_assigned": 0.6812380952380952,
+      "post_night_orders": 0,
+      "night_orders_per_customer": 0.0,
+      "post_night_gmv_per_customer": 0.0,
+      "post_night_contribution_per_customer": 0.0,
+      "with_post_day_order": 28612,
+      "with_post_day_order_share": 1.0,
+      "by_experiment_group": {
+        "control": 14272,
+        "free_delivery": 14340
+      }
+    },
+    "neither": {
+      "customers": 4420,
+      "share_of_assigned": 0.10523809523809524,
+      "post_night_orders": 0,
+      "night_orders_per_customer": 0.0,
+      "post_night_gmv_per_customer": 0.0,
+      "post_night_contribution_per_customer": 0.0,
+      "with_post_day_order": 0,
+      "with_post_day_order_share": 0.0,
+      "by_experiment_group": {
+        "control": 2204,
+        "free_delivery": 2216
+      }
+    }
+  },
+  "metrics": {
+    "pre": {
+      "night_user": {
+        "customers": 8968,
+        "day_orders": 30975,
+        "day_orders_per_customer": 3.4539473684210527,
+        "day_gmv": 17855995.51,
+        "day_gmv_per_customer": 1991.0788927297058,
+        "aov": 576.464746085553,
+        "day_contribution": 3014921.8194000004,
+        "day_contribution_per_customer": 336.18664355486175,
+        "day_contribution_per_order": 97.33403775302665,
+        "active_day_customers": 7775,
+        "active_day_share": 0.866971454058876,
+        "repeat_customers": 6268,
+        "repeat_rate": 0.6989295272078502
+      },
+      "day_only": {
+        "customers": 28612,
+        "day_orders": 106733,
+        "day_orders_per_customer": 3.730357891793653,
+        "day_gmv": 61580992.46,
+        "day_gmv_per_customer": 2152.2785006291065,
+        "aov": 576.9630054434898,
+        "day_contribution": 10410427.1292,
+        "day_contribution_per_customer": 363.84828495736053,
+        "day_contribution_per_order": 97.53709845314945,
+        "active_day_customers": 25715,
+        "active_day_share": 0.8987487767370335,
+        "repeat_customers": 21217,
+        "repeat_rate": 0.7415420103453096
+      },
+      "neither": {
+        "customers": 4420,
+        "day_orders": 5547,
+        "day_orders_per_customer": 1.2549773755656108,
+        "day_gmv": 3190412.79,
+        "day_gmv_per_customer": 721.8128484162896,
+        "aov": 575.1600486749594,
+        "day_contribution": 538754.7076,
+        "day_contribution_per_customer": 121.8902053393665,
+        "day_contribution_per_order": 97.12542051559402,
+        "active_day_customers": 2754,
+        "active_day_share": 0.6230769230769231,
+        "repeat_customers": 1462,
+        "repeat_rate": 0.33076923076923076
+      }
+    },
+    "post": {
+      "night_user": {
+        "customers": 8968,
+        "day_orders": 30842,
+        "day_orders_per_customer": 3.4391168599464765,
+        "day_gmv": 17725652.68,
+        "day_gmv_per_customer": 1976.5446788581623,
+        "aov": 574.7244886842617,
+        "day_contribution": 2994253.2722,
+        "day_contribution_per_customer": 333.8819438224799,
+        "day_contribution_per_order": 97.08362856494391,
+        "active_day_customers": 7740,
+        "active_day_share": 0.8630686886708296,
+        "repeat_customers": 6224,
+        "repeat_rate": 0.6940231935771632
+      },
+      "day_only": {
+        "customers": 28612,
+        "day_orders": 113541,
+        "day_orders_per_customer": 3.9683000139801483,
+        "day_gmv": 65337998.5,
+        "day_gmv_per_customer": 2283.5872535998883,
+        "aov": 575.4573105750346,
+        "day_contribution": 11036060.487,
+        "day_contribution_per_customer": 385.71440259331746,
+        "day_contribution_per_order": 97.19890160382593,
+        "active_day_customers": 28612,
+        "active_day_share": 1.0,
+        "repeat_customers": 22931,
+        "repeat_rate": 0.8014469453376206
+      },
+      "neither": {
+        "customers": 4420,
+        "day_orders": 0,
+        "day_orders_per_customer": 0.0,
+        "day_gmv": 0.0,
+        "day_gmv_per_customer": 0.0,
+        "aov": null,
+        "day_contribution": 0.0,
+        "day_contribution_per_customer": 0.0,
+        "day_contribution_per_order": null,
+        "active_day_customers": 0,
+        "active_day_share": 0.0,
+        "repeat_customers": 0,
+        "repeat_rate": 0.0
+      }
+    }
+  },
+  "comparisons": {
+    "pre_diff_night_minus_day_only": {
+      "day_orders_per_customer": {
+        "diff": -0.2764105233726002,
+        "ci_low": -0.348666854206634,
+        "ci_high": -0.2051328789078471,
+        "bootstrap_se": 0.0373853185395252,
+        "relative_to_day_only": -0.07409758832541798
+      },
+      "day_gmv_per_customer": {
+        "diff": -161.19960789942593,
+        "ci_low": -204.48806175256203,
+        "ci_high": -118.48764887719521,
+        "bootstrap_se": 22.31760836890655,
+        "relative_to_day_only": -0.07489718819023941
+      },
+      "aov": {
+        "diff": -0.4982593579436525,
+        "ci_low": -3.9961182614606683,
+        "ci_high": 2.9668201479346457,
+        "bootstrap_se": 1.7938237742842618,
+        "relative_to_day_only": -0.000863589785207554
+      },
+      "day_contribution_per_customer": {
+        "diff": -27.66164140250254,
+        "ci_low": -35.23144831632189,
+        "ci_high": -20.293432108804698,
+        "bootstrap_se": 3.8647759200054437,
+        "relative_to_day_only": -0.07602520761021046
+      },
+      "day_contribution_per_order": {
+        "diff": -0.20306070012384225,
+        "ci_low": -0.9762450241897941,
+        "ci_high": 0.5580129178672435,
+        "bootstrap_se": 0.3932328476936185,
+        "relative_to_day_only": -0.002081881697776546
+      },
+      "repeat_rate": {
+        "diff": -0.04261248313745947,
+        "ci_low": -0.05345045505943551,
+        "ci_high": -0.031512794984556405,
+        "bootstrap_se": 0.005536207042224531,
+        "relative_to_day_only": -0.057464691875806675
+      },
+      "active_day_share": {
+        "diff": -0.03177732267815747,
+        "ci_low": -0.03986869354704542,
+        "ci_high": -0.02430926095648905,
+        "bootstrap_se": 0.00401324064779686,
+        "relative_to_day_only": -0.03535729171563062
+      }
+    },
+    "post_diff_night_minus_day_only": {
+      "day_orders_per_customer": {
+        "diff": -0.5291831540336718,
+        "ci_low": -0.6008531507026306,
+        "ci_high": -0.45569093047551346,
+        "bootstrap_se": 0.03729596335051722,
+        "relative_to_day_only": -0.1333526074564379
+      },
+      "day_gmv_per_customer": {
+        "diff": -307.04257474173096,
+        "ci_low": -349.3704948240973,
+        "ci_high": -262.3894173057053,
+        "bootstrap_se": 22.365779394025996,
+        "relative_to_day_only": -0.1344562482811648
+      },
+      "aov": {
+        "diff": -0.7328218907739483,
+        "ci_low": -4.160621818519763,
+        "ci_high": 2.7015029255985765,
+        "bootstrap_se": 1.727964069608693,
+        "relative_to_day_only": -0.0012734600417912182
+      },
+      "day_contribution_per_customer": {
+        "diff": -51.83245877083874,
+        "ci_low": -59.215741448501966,
+        "ci_high": -44.048841353968065,
+        "bootstrap_se": 3.8795835462112676,
+        "relative_to_day_only": -0.13438040794522468
+      },
+      "day_contribution_per_order": {
+        "diff": -0.11527303888233575,
+        "ci_low": -0.8743899360669655,
+        "ci_high": 0.6300903361660747,
+        "bootstrap_se": 0.38150645524262217,
+        "relative_to_day_only": -0.0011859500156923394
+      },
+      "repeat_rate": {
+        "diff": -0.10742375176045738,
+        "ci_low": -0.11800431389211441,
+        "ci_high": -0.09678874296892703,
+        "bootstrap_se": 0.005456216304996578,
+        "relative_to_day_only": -0.13403725896690968
+      },
+      "active_day_share": {
+        "diff": -0.13693131132917036,
+        "ci_low": -0.14407058429973232,
+        "ci_high": -0.13001784121320248,
+        "bootstrap_se": 0.0036485990213230087,
+        "relative_to_day_only": -0.13693131132917036
+      }
+    },
+    "change_post_minus_pre": {
+      "night_user": {
+        "day_orders_per_customer": {
+          "diff": -0.01483050847457612,
+          "ci_low": -0.06924620874219434,
+          "ci_high": 0.041480820695807274,
+          "bootstrap_se": 0.02792907852944092
+        },
+        "day_gmv_per_customer": {
+          "diff": -14.534213871533666,
+          "ci_low": -48.71579521632621,
+          "ci_high": 20.150310353485267,
+          "bootstrap_se": 17.636179099939003
+        },
+        "aov": {
+          "diff": -1.7402574012883179,
+          "ci_low": -5.90697604301163,
+          "ci_high": 2.4692338290316713,
+          "bootstrap_se": 2.155308867756837
+        },
+        "day_contribution_per_customer": {
+          "diff": -2.304699732380925,
+          "ci_low": -8.463950677408349,
+          "ci_high": 3.9019468343005173,
+          "bootstrap_se": 3.1465573182373068
+        },
+        "day_contribution_per_order": {
+          "diff": -0.2504091880824575,
+          "ci_low": -1.1584024715610255,
+          "ci_high": 0.6769126235815232,
+          "bootstrap_se": 0.4732732387137478
+        },
+        "repeat_rate": {
+          "diff": -0.004906333630686932,
+          "ci_low": -0.015167818911685981,
+          "ci_high": 0.005686886708296202,
+          "bootstrap_se": 0.005352186067435034
+        },
+        "active_day_share": {
+          "diff": -0.0039027653880463475,
+          "ci_low": -0.012042818911686015,
+          "ci_high": 0.0045718108831400706,
+          "bootstrap_se": 0.004260551024440817
+        }
+      },
+      "day_only": {
+        "day_orders_per_customer": {
+          "diff": 0.23794212218649546,
+          "ci_low": 0.20662659024185626,
+          "ci_high": 0.26936425276107956,
+          "bootstrap_se": 0.016060040819233956
+        },
+        "day_gmv_per_customer": {
+          "diff": 131.30875297077137,
+          "ci_low": 111.40139031699307,
+          "ci_high": 151.36335129492088,
+          "bootstrap_se": 10.257120648515633
+        },
+        "aov": {
+          "diff": -1.505694868458022,
+          "ci_low": -3.7486900159410625,
+          "ci_high": 0.8029407170187026,
+          "bootstrap_se": 1.1525866360449033
+        },
+        "day_contribution_per_customer": {
+          "diff": 21.866117635955277,
+          "ci_low": 18.3279378370966,
+          "ci_high": 25.42660426516811,
+          "bootstrap_se": 1.8441123780715694
+        },
+        "day_contribution_per_order": {
+          "diff": -0.338196849323964,
+          "ci_low": -0.8316748740234938,
+          "ci_high": 0.16849617062567646,
+          "bootstrap_se": 0.25344177451110644
+        },
+        "repeat_rate": {
+          "diff": 0.059904934992310976,
+          "ci_low": 0.053858520900321616,
+          "ci_high": 0.06567174612050897,
+          "bootstrap_se": 0.0029748791528413036
+        },
+        "active_day_share": {
+          "diff": 0.10125122326296654,
+          "ci_low": 0.09775531245631207,
+          "ci_high": 0.10481616105130709,
+          "bootstrap_se": 0.001812880082063495
+        }
+      }
+    },
+    "diff_in_diff": {
+      "day_orders_per_customer": {
+        "diff": -0.2527726306610716,
+        "ci_low": -0.3158861024169946,
+        "ci_high": -0.18809565984989982,
+        "bootstrap_se": 0.032227976123668345
+      },
+      "day_gmv_per_customer": {
+        "diff": -145.84296684230503,
+        "ci_low": -185.2783849509529,
+        "ci_high": -104.8184555531503,
+        "bootstrap_se": 20.370552298182346
+      },
+      "aov": {
+        "diff": -0.23456253283029582,
+        "ci_low": -5.064606295297577,
+        "ci_high": 4.530785472135012,
+        "bootstrap_se": 2.446762721868708
+      },
+      "day_contribution_per_customer": {
+        "diff": -24.170817368336202,
+        "ci_low": -31.15632833247693,
+        "ci_high": -16.903391424197974,
+        "bootstrap_se": 3.639595226357081
+      },
+      "day_contribution_per_order": {
+        "diff": 0.0877876612415065,
+        "ci_low": -0.9790763811384793,
+        "ci_high": 1.1421792765895633,
+        "bootstrap_se": 0.5378103567785365
+      },
+      "repeat_rate": {
+        "diff": -0.06481126862299791,
+        "ci_low": -0.07660949262038981,
+        "ci_high": -0.05265811051874586,
+        "bootstrap_se": 0.006147330936872299
+      },
+      "active_day_share": {
+        "diff": -0.10515398865101289,
+        "ci_low": -0.11389338373898007,
+        "ci_high": -0.09599190998692661,
+        "bootstrap_se": 0.0046017383138589095
+      }
+    }
+  },
+  "sensitivity_conditional_on_day_activity": {
+    "pre": {
+      "night_user": {
+        "active_day_customers": 7775,
+        "day_orders_per_active_customer": 3.9839228295819935,
+        "day_gmv_per_active_customer": 2296.5910623794216,
+        "aov": 576.464746085553,
+        "day_contribution_per_active_customer": 387.7712950996784,
+        "repeat_rate_among_active": 0.8061736334405145
+      },
+      "day_only": {
+        "active_day_customers": 25715,
+        "day_orders_per_active_customer": 4.150612482986584,
+        "day_gmv_per_active_customer": 2394.749852615205,
+        "aov": 576.9630054434898,
+        "day_contribution_per_active_customer": 404.8386983939335,
+        "repeat_rate_among_active": 0.825082636593428
+      },
+      "diff_night_minus_day_only": {
+        "day_orders_per_active_customer": -0.1666896534045903,
+        "day_gmv_per_active_customer": -98.15879023578327,
+        "aov": -0.4982593579368313,
+        "day_contribution_per_active_customer": -17.067403294255087,
+        "repeat_rate_among_active": -0.01890900315291344
+      }
+    },
+    "post": {
+      "night_user": {
+        "active_day_customers": 7740,
+        "day_orders_per_active_customer": 3.9847545219638243,
+        "day_gmv_per_active_customer": 2290.1360051679585,
+        "aov": 574.7244886842617,
+        "day_contribution_per_active_customer": 386.8544279328166,
+        "repeat_rate_among_active": 0.8041343669250646
+      },
+      "day_only": {
+        "active_day_customers": 28612,
+        "day_orders_per_active_customer": 3.9683000139801483,
+        "day_gmv_per_active_customer": 2283.5872535998883,
+        "aov": 575.4573105750346,
+        "day_contribution_per_active_customer": 385.71440259331746,
+        "repeat_rate_among_active": 0.8014469453376206
+      },
+      "diff_night_minus_day_only": {
+        "day_orders_per_active_customer": 0.01645450798367598,
+        "day_gmv_per_active_customer": 6.548751568070202,
+        "aov": -0.7328218907729251,
+        "day_contribution_per_active_customer": 1.1400253394991182,
+        "repeat_rate_among_active": 0.00268742158744395
+      }
+    }
+  },
+  "weekly_post": [
+    {
+      "week": 1,
+      "week_start": "2026-09-28",
+      "week_end": "2026-10-04",
+      "cohorts": {
+        "night_user": {
+          "customers": 8968,
+          "day_orders": 3836,
+          "day_orders_per_cohort_customer": 0.427743086529884,
+          "day_gmv_per_cohort_customer": 247.5945651204282,
+          "day_contribution_per_cohort_customer": 41.931802497769844,
+          "active_day_share": 0.3214763603925067
+        },
+        "day_only": {
+          "customers": 28612,
+          "day_orders": 14172,
+          "day_orders_per_cohort_customer": 0.4953166503564938,
+          "day_gmv_per_cohort_customer": 285.6449825248148,
+          "day_contribution_per_cohort_customer": 48.2906896127499,
+          "active_day_share": 0.3696700685027261
+        },
+        "neither": {
+          "customers": 4420,
+          "day_orders": 0,
+          "day_orders_per_cohort_customer": 0.0,
+          "day_gmv_per_cohort_customer": 0.0,
+          "day_contribution_per_cohort_customer": 0.0,
+          "active_day_share": 0.0
+        }
+      },
+      "diff_night_minus_day_only_day_orders_per_customer": {
+        "diff": -0.06757356382660978,
+        "ci_low": -0.08458485343541876,
+        "ci_high": -0.05017493151473349,
+        "bootstrap_se": 0.008783236341719482
+      }
+    },
+    {
+      "week": 2,
+      "week_start": "2026-10-05",
+      "week_end": "2026-10-11",
+      "cohorts": {
+        "night_user": {
+          "customers": 8968,
+          "day_orders": 3854,
+          "day_orders_per_cohort_customer": 0.429750223015165,
+          "day_gmv_per_cohort_customer": 247.53465432649423,
+          "day_contribution_per_cohort_customer": 41.83926083853702,
+          "active_day_share": 0.32493309545049065
+        },
+        "day_only": {
+          "customers": 28612,
+          "day_orders": 14289,
+          "day_orders_per_cohort_customer": 0.49940584370194324,
+          "day_gmv_per_cohort_customer": 287.0067188592199,
+          "day_contribution_per_cohort_customer": 48.46596439955264,
+          "active_day_share": 0.3734097581434363
+        },
+        "neither": {
+          "customers": 4420,
+          "day_orders": 0,
+          "day_orders_per_cohort_customer": 0.0,
+          "day_gmv_per_cohort_customer": 0.0,
+          "day_contribution_per_cohort_customer": 0.0,
+          "active_day_share": 0.0
+        }
+      },
+      "diff_night_minus_day_only_day_orders_per_customer": {
+        "diff": -0.06965562068677822,
+        "ci_low": -0.08672127394443334,
+        "ci_high": -0.05255378826161408,
+        "bootstrap_se": 0.008801257527016628
+      }
+    },
+    {
+      "week": 3,
+      "week_start": "2026-10-12",
+      "week_end": "2026-10-18",
+      "cohorts": {
+        "night_user": {
+          "customers": 8968,
+          "day_orders": 3843,
+          "day_orders_per_cohort_customer": 0.4285236396074933,
+          "day_gmv_per_cohort_customer": 245.7885191793042,
+          "day_contribution_per_cohort_customer": 41.42245588760036,
+          "active_day_share": 0.3195807314897413
+        },
+        "day_only": {
+          "customers": 28612,
+          "day_orders": 14334,
+          "day_orders_per_cohort_customer": 0.50097861037327,
+          "day_gmv_per_cohort_customer": 287.549115755627,
+          "day_contribution_per_cohort_customer": 48.524456402907866,
+          "active_day_share": 0.3747029218509716
+        },
+        "neither": {
+          "customers": 4420,
+          "day_orders": 0,
+          "day_orders_per_cohort_customer": 0.0,
+          "day_gmv_per_cohort_customer": 0.0,
+          "day_contribution_per_cohort_customer": 0.0,
+          "active_day_share": 0.0
+        }
+      },
+      "diff_night_minus_day_only_day_orders_per_customer": {
+        "diff": -0.07245497076577667,
+        "ci_low": -0.08950400194213064,
+        "ci_high": -0.05398442758339359,
+        "bootstrap_se": 0.009025546184003065
+      }
+    },
+    {
+      "week": 4,
+      "week_start": "2026-10-19",
+      "week_end": "2026-10-25",
+      "cohorts": {
+        "night_user": {
+          "customers": 8968,
+          "day_orders": 3862,
+          "day_orders_per_cohort_customer": 0.4306422836752899,
+          "day_gmv_per_cohort_customer": 251.13046498661907,
+          "day_contribution_per_cohort_customer": 42.70422622658341,
+          "active_day_share": 0.3177966101694915
+        },
+        "day_only": {
+          "customers": 28612,
+          "day_orders": 14235,
+          "day_orders_per_cohort_customer": 0.4975185236963512,
+          "day_gmv_per_cohort_customer": 285.27643016915977,
+          "day_contribution_per_cohort_customer": 48.10521804138124,
+          "active_day_share": 0.3728855025863274
+        },
+        "neither": {
+          "customers": 4420,
+          "day_orders": 0,
+          "day_orders_per_cohort_customer": 0.0,
+          "day_gmv_per_cohort_customer": 0.0,
+          "day_contribution_per_cohort_customer": 0.0,
+          "active_day_share": 0.0
+        }
+      },
+      "diff_night_minus_day_only_day_orders_per_customer": {
+        "diff": -0.0668762400210613,
+        "ci_low": -0.08457618092656333,
+        "ci_high": -0.04858198575908025,
+        "bootstrap_se": 0.009107362093238574
+      }
+    },
+    {
+      "week": 5,
+      "week_start": "2026-10-26",
+      "week_end": "2026-11-01",
+      "cohorts": {
+        "night_user": {
+          "customers": 8968,
+          "day_orders": 3805,
+          "day_orders_per_cohort_customer": 0.4242863514719001,
+          "day_gmv_per_cohort_customer": 242.4405218554862,
+          "day_contribution_per_cohort_customer": 40.90489576271187,
+          "active_day_share": 0.31801962533452277
+        },
+        "day_only": {
+          "customers": 28612,
+          "day_orders": 14079,
+          "day_orders_per_cohort_customer": 0.4920662659024186,
+          "day_gmv_per_cohort_customer": 282.8394736474207,
+          "day_contribution_per_cohort_customer": 47.72137786942542,
+          "active_day_share": 0.367817698867608
+        },
+        "neither": {
+          "customers": 4420,
+          "day_orders": 0,
+          "day_orders_per_cohort_customer": 0.0,
+          "day_gmv_per_cohort_customer": 0.0,
+          "day_contribution_per_cohort_customer": 0.0,
+          "active_day_share": 0.0
+        }
+      },
+      "diff_night_minus_day_only_day_orders_per_customer": {
+        "diff": -0.0677799144305185,
+        "ci_low": -0.08490940667552696,
+        "ci_high": -0.0501902858266864,
+        "bootstrap_se": 0.008924696978581476
+      }
+    },
+    {
+      "week": 6,
+      "week_start": "2026-11-02",
+      "week_end": "2026-11-08",
+      "cohorts": {
+        "night_user": {
+          "customers": 8968,
+          "day_orders": 3925,
+          "day_orders_per_cohort_customer": 0.43766726137377343,
+          "day_gmv_per_cohort_customer": 249.70611842105265,
+          "day_contribution_per_cohort_customer": 42.060411106155215,
+          "active_day_share": 0.33117752007136486
+        },
+        "day_only": {
+          "customers": 28612,
+          "day_orders": 14232,
+          "day_orders_per_cohort_customer": 0.4974136725849294,
+          "day_gmv_per_cohort_customer": 285.36849853208446,
+          "day_contribution_per_cohort_customer": 48.118161918076325,
+          "active_day_share": 0.37306025443869706
+        },
+        "neither": {
+          "customers": 4420,
+          "day_orders": 0,
+          "day_orders_per_cohort_customer": 0.0,
+          "day_gmv_per_cohort_customer": 0.0,
+          "day_contribution_per_cohort_customer": 0.0,
+          "active_day_share": 0.0
+        }
+      },
+      "diff_night_minus_day_only_day_orders_per_customer": {
+        "diff": -0.05974641121115598,
+        "ci_low": -0.07601754098609054,
+        "ci_high": -0.042031087933635594,
+        "bootstrap_se": 0.008791774525707933
+      }
+    },
+    {
+      "week": 7,
+      "week_start": "2026-11-09",
+      "week_end": "2026-11-15",
+      "cohorts": {
+        "night_user": {
+          "customers": 8968,
+          "day_orders": 3899,
+          "day_orders_per_cohort_customer": 0.43476806422836756,
+          "day_gmv_per_cohort_customer": 248.11519736842104,
+          "day_contribution_per_cohort_customer": 41.82525448260482,
+          "active_day_share": 0.320249776984835
+        },
+        "day_only": {
+          "customers": 28612,
+          "day_orders": 14082,
+          "day_orders_per_cohort_customer": 0.49217111701384036,
+          "day_gmv_per_cohort_customer": 285.63508702642247,
+          "day_contribution_per_cohort_customer": 48.4602649238082,
+          "active_day_share": 0.3699846218369915
+        },
+        "neither": {
+          "customers": 4420,
+          "day_orders": 0,
+          "day_orders_per_cohort_customer": 0.0,
+          "day_gmv_per_cohort_customer": 0.0,
+          "day_contribution_per_cohort_customer": 0.0,
+          "active_day_share": 0.0
+        }
+      },
+      "diff_night_minus_day_only_day_orders_per_customer": {
+        "diff": -0.05740305278547281,
+        "ci_low": -0.07452419949933359,
+        "ci_high": -0.039842928171345465,
+        "bootstrap_se": 0.008913541782647428
+      }
+    },
+    {
+      "week": 8,
+      "week_start": "2026-11-16",
+      "week_end": "2026-11-22",
+      "cohorts": {
+        "night_user": {
+          "customers": 8968,
+          "day_orders": 3818,
+          "day_orders_per_cohort_customer": 0.425735950044603,
+          "day_gmv_per_cohort_customer": 244.23463760035682,
+          "day_contribution_per_cohort_customer": 41.19363702051739,
+          "active_day_share": 0.32136485280999105
+        },
+        "day_only": {
+          "customers": 28612,
+          "day_orders": 14118,
+          "day_orders_per_cohort_customer": 0.4934293303509017,
+          "day_gmv_per_cohort_customer": 284.2669470851391,
+          "day_contribution_per_cohort_customer": 48.028269425415914,
+          "active_day_share": 0.3702991751712568
+        },
+        "neither": {
+          "customers": 4420,
+          "day_orders": 0,
+          "day_orders_per_cohort_customer": 0.0,
+          "day_gmv_per_cohort_customer": 0.0,
+          "day_contribution_per_cohort_customer": 0.0,
+          "active_day_share": 0.0
+        }
+      },
+      "diff_night_minus_day_only_day_orders_per_customer": {
+        "diff": -0.06769338030629868,
+        "ci_low": -0.08480430925908579,
+        "ci_high": -0.05030147539512625,
+        "bootstrap_se": 0.008874481272833851
+      }
+    }
+  ],
+  "weekly_pre": [
+    {
+      "week": 1,
+      "week_start": "2026-08-03",
+      "week_end": "2026-08-09",
+      "cohorts": {
+        "night_user": {
+          "customers": 8968,
+          "day_orders": 3896,
+          "day_orders_per_cohort_customer": 0.4344335414808207,
+          "day_gmv_per_cohort_customer": 246.91778322925956,
+          "day_contribution_per_cohort_customer": 41.4711897190009,
+          "active_day_share": 0.3260481712756467
+        },
+        "day_only": {
+          "customers": 28612,
+          "day_orders": 13386,
+          "day_orders_per_cohort_customer": 0.4678456591639871,
+          "day_gmv_per_cohort_customer": 270.3946393121767,
+          "day_contribution_per_cohort_customer": 45.736989032573746,
+          "active_day_share": 0.3475464839927303
+        },
+        "neither": {
+          "customers": 4420,
+          "day_orders": 649,
+          "day_orders_per_cohort_customer": 0.14683257918552037,
+          "day_gmv_per_cohort_customer": 86.36600678733032,
+          "day_contribution_per_cohort_customer": 14.73351701357466,
+          "active_day_share": 0.13031674208144797
+        }
+      }
+    },
+    {
+      "week": 2,
+      "week_start": "2026-08-10",
+      "week_end": "2026-08-16",
+      "cohorts": {
+        "night_user": {
+          "customers": 8968,
+          "day_orders": 3894,
+          "day_orders_per_cohort_customer": 0.4342105263157895,
+          "day_gmv_per_cohort_customer": 249.96236842105264,
+          "day_contribution_per_cohort_customer": 42.1411206735058,
+          "active_day_share": 0.3247100802854594
+        },
+        "day_only": {
+          "customers": 28612,
+          "day_orders": 13250,
+          "day_orders_per_cohort_customer": 0.46309240877953306,
+          "day_gmv_per_cohort_customer": 266.7271061093247,
+          "day_contribution_per_cohort_customer": 45.09850026562281,
+          "active_day_share": 0.34684747658325177
+        },
+        "neither": {
+          "customers": 4420,
+          "day_orders": 697,
+          "day_orders_per_cohort_customer": 0.1576923076923077,
+          "day_gmv_per_cohort_customer": 88.49924208144796,
+          "day_contribution_per_cohort_customer": 14.81858628959276,
+          "active_day_share": 0.1427601809954751
+        }
+      }
+    },
+    {
+      "week": 3,
+      "week_start": "2026-08-17",
+      "week_end": "2026-08-23",
+      "cohorts": {
+        "night_user": {
+          "customers": 8968,
+          "day_orders": 3852,
+          "day_orders_per_cohort_customer": 0.4295272078501338,
+          "day_gmv_per_cohort_customer": 246.02224464763606,
+          "day_contribution_per_cohort_customer": 41.42861491971454,
+          "active_day_share": 0.32125334522747545
+        },
+        "day_only": {
+          "customers": 28612,
+          "day_orders": 13338,
+          "day_orders_per_cohort_customer": 0.46616804138123863,
+          "day_gmv_per_cohort_customer": 270.2336075772403,
+          "day_contribution_per_cohort_customer": 45.72843514609256,
+          "active_day_share": 0.34849014399552636
+        },
+        "neither": {
+          "customers": 4420,
+          "day_orders": 699,
+          "day_orders_per_cohort_customer": 0.1581447963800905,
+          "day_gmv_per_cohort_customer": 90.06535294117647,
+          "day_contribution_per_cohort_customer": 15.128374977375566,
+          "active_day_share": 0.1411764705882353
+        }
+      }
+    },
+    {
+      "week": 4,
+      "week_start": "2026-08-24",
+      "week_end": "2026-08-30",
+      "cohorts": {
+        "night_user": {
+          "customers": 8968,
+          "day_orders": 3830,
+          "day_orders_per_cohort_customer": 0.42707404103479035,
+          "day_gmv_per_cohort_customer": 245.7365075825156,
+          "day_contribution_per_cohort_customer": 41.55017874665477,
+          "active_day_share": 0.32114183764495985
+        },
+        "day_only": {
+          "customers": 28612,
+          "day_orders": 13491,
+          "day_orders_per_cohort_customer": 0.47151544806374945,
+          "day_gmv_per_cohort_customer": 270.3317607996645,
+          "day_contribution_per_cohort_customer": 45.62227121487488,
+          "active_day_share": 0.3495736054802181
+        },
+        "neither": {
+          "customers": 4420,
+          "day_orders": 672,
+          "day_orders_per_cohort_customer": 0.1520361990950226,
+          "day_gmv_per_cohort_customer": 87.71840950226245,
+          "day_contribution_per_cohort_customer": 14.848506018099549,
+          "active_day_share": 0.13868778280542987
+        }
+      }
+    },
+    {
+      "week": 5,
+      "week_start": "2026-08-31",
+      "week_end": "2026-09-06",
+      "cohorts": {
+        "night_user": {
+          "customers": 8968,
+          "day_orders": 3839,
+          "day_orders_per_cohort_customer": 0.4280776092774309,
+          "day_gmv_per_cohort_customer": 247.87716213202495,
+          "day_contribution_per_cohort_customer": 41.957372925958964,
+          "active_day_share": 0.320249776984835
+        },
+        "day_only": {
+          "customers": 28612,
+          "day_orders": 13438,
+          "day_orders_per_cohort_customer": 0.46966307842863136,
+          "day_gmv_per_cohort_customer": 270.6966391723752,
+          "day_contribution_per_cohort_customer": 45.746735921990776,
+          "active_day_share": 0.349154201034531
+        },
+        "neither": {
+          "customers": 4420,
+          "day_orders": 681,
+          "day_orders_per_cohort_customer": 0.15407239819004526,
+          "day_gmv_per_cohort_customer": 89.24013800904979,
+          "day_contribution_per_cohort_customer": 15.137131040723983,
+          "active_day_share": 0.13552036199095022
+        }
+      }
+    },
+    {
+      "week": 6,
+      "week_start": "2026-09-07",
+      "week_end": "2026-09-13",
+      "cohorts": {
+        "night_user": {
+          "customers": 8968,
+          "day_orders": 3853,
+          "day_orders_per_cohort_customer": 0.4296387154326494,
+          "day_gmv_per_cohort_customer": 247.1190354594112,
+          "day_contribution_per_cohort_customer": 41.68520207404104,
+          "active_day_share": 0.3223684210526316
+        },
+        "day_only": {
+          "customers": 28612,
+          "day_orders": 13271,
+          "day_orders_per_cohort_customer": 0.4638263665594855,
+          "day_gmv_per_cohort_customer": 268.650924437299,
+          "day_contribution_per_cohort_customer": 45.47032819096882,
+          "active_day_share": 0.34436600027960296
+        },
+        "neither": {
+          "customers": 4420,
+          "day_orders": 689,
+          "day_orders_per_cohort_customer": 0.15588235294117647,
+          "day_gmv_per_cohort_customer": 88.06116515837104,
+          "day_contribution_per_cohort_customer": 14.806880452488686,
+          "active_day_share": 0.13981900452488688
+        }
+      }
+    },
+    {
+      "week": 7,
+      "week_start": "2026-09-14",
+      "week_end": "2026-09-20",
+      "cohorts": {
+        "night_user": {
+          "customers": 8968,
+          "day_orders": 3858,
+          "day_orders_per_cohort_customer": 0.4301962533452275,
+          "day_gmv_per_cohort_customer": 253.34400758251562,
+          "day_contribution_per_cohort_customer": 43.089217662801076,
+          "active_day_share": 0.3278322925958965
+        },
+        "day_only": {
+          "customers": 28612,
+          "day_orders": 13145,
+          "day_orders_per_cohort_customer": 0.45942261987977073,
+          "day_gmv_per_cohort_customer": 264.65771005172655,
+          "day_contribution_per_cohort_customer": 44.69743671885922,
+          "active_day_share": 0.34265343212638055
+        },
+        "neither": {
+          "customers": 4420,
+          "day_orders": 695,
+          "day_orders_per_cohort_customer": 0.15723981900452488,
+          "day_gmv_per_cohort_customer": 91.40497737556561,
+          "day_contribution_per_cohort_customer": 15.494731266968325,
+          "active_day_share": 0.1407239819004525
+        }
+      }
+    },
+    {
+      "week": 8,
+      "week_start": "2026-09-21",
+      "week_end": "2026-09-27",
+      "cohorts": {
+        "night_user": {
+          "customers": 8968,
+          "day_orders": 3953,
+          "day_orders_per_cohort_customer": 0.4407894736842105,
+          "day_gmv_per_cohort_customer": 254.0997836752899,
+          "day_contribution_per_cohort_customer": 42.86374683318466,
+          "active_day_share": 0.3283898305084746
+        },
+        "day_only": {
+          "customers": 28612,
+          "day_orders": 13414,
+          "day_orders_per_cohort_customer": 0.4688242695372571,
+          "day_gmv_per_cohort_customer": 270.5861131692996,
+          "day_contribution_per_cohort_customer": 45.747588466377735,
+          "active_day_share": 0.34726688102893893
+        },
+        "neither": {
+          "customers": 4420,
+          "day_orders": 765,
+          "day_orders_per_cohort_customer": 0.17307692307692307,
+          "day_gmv_per_cohort_customer": 100.45755656108598,
+          "day_contribution_per_cohort_customer": 16.922478280542986,
+          "active_day_share": 0.15248868778280544
+        }
+      }
+    }
+  ],
+  "experiment_spillover": {
+    "day_orders_per_assigned": {
+      "treatment": 3.4539292823964356,
+      "control": 3.421299397186872,
+      "diff": 0.03262988520956345,
+      "ci_low": -0.02597754694935544,
+      "ci_high": 0.09123731736848234,
+      "p_value": 0.2751700305902763,
+      "p_value_holm": 0.8255100917708289,
+      "relative_lift": 0.009537278507807013,
+      "significant_05": false,
+      "significant_05_holm": false
+    },
+    "day_contribution_per_assigned": {
+      "treatment": 336.54957241444686,
+      "control": 331.5372155965936,
+      "diff": 5.012356817853231,
+      "ci_low": -1.068732739855517,
+      "ci_high": 11.093446375561978,
+      "p_value": 0.10619852061643004,
+      "p_value_holm": 0.42479408246572015,
+      "relative_lift": 0.01511853445723615,
+      "significant_05": false,
+      "significant_05_holm": false
+    },
+    "night_var_contribution_per_assigned": {
+      "treatment": 27.821053189875816,
+      "control": 40.2984398717826,
+      "diff": -12.477386681906783,
+      "ci_low": -14.155448192643663,
+      "ci_high": -10.799325171169903,
+      "p_value": 5.50278393640362e-48,
+      "relative_lift": -0.30962455920393045,
+      "significant_05": true,
+      "significant_05_holm": null
+    },
+    "total_var_contribution_per_assigned": {
+      "treatment": 364.3706256043227,
+      "control": 371.8356554683762,
+      "diff": -7.46502986405352,
+      "ci_low": -13.77210549527846,
+      "ci_high": -1.1579542328285806,
+      "p_value": 0.020352544308028533,
+      "p_value_holm": 0.10176272154014267,
+      "relative_lift": -0.02007615395207414,
+      "significant_05": true,
+      "significant_05_holm": false
+    },
+    "decomposition_check": {
+      "night_var_diff_plus_day_diff": -7.465029864053552,
+      "combined_var_diff": -7.46502986405352,
+      "abs_difference": 3.197442310920451e-14
+    },
+    "reconciliation_with_cohort_totals": {
+      "post_day_orders_cohorts": 144383,
+      "post_day_orders_experiment_groups": 144383.0,
+      "post_day_contribution_cohorts": 14030313.7592,
+      "post_day_contribution_experiment_groups": 14030313.759200027,
+      "day_contribution_abs_difference": 2.7939677238464355e-08
+    },
+    "interpretation": "Randomised intention-to-treat contrasts (free night delivery vs paid night fee) per assigned customer: these are causal for the fee waiver, on a different denominator from the cohort means above, and both arms had night service, so they do not identify the effect of launching night service itself. A daytime difference whose CI includes zero is positive-but-uncertain or negative-but-uncertain evidence, not proof of no spillover; and the combined day+night variable contribution already nets any daytime offset against the night variable loss, so the daytime term must not be added to it a second time."
+  },
+  "interpretation": {
+    "headline_bullets": [
+      "Night users are 8,968 of 42,000 assigned customers (21.4%); day-only 28,612; neither (no post-launch delivered order) 4,420.",
+      "Post-launch daytime orders per customer: night users 3.439 vs day-only 3.968 (diff -0.529, 95% CI [-0.601, -0.456]).",
+      "But night users already ordered less in the daytime before launch (pre diff -0.276 orders/customer), so part of the post gap is pre-existing selection, not behaviour change.",
+      "Descriptive diff-in-diff for daytime orders/customer is -0.253 (95% CI [-0.316, -0.188]); daytime contribution/customer diff-in-diff is Rs -24.17 (95% CI [-31.16, -16.90]). Daytime AOV is essentially the same in both cohorts pre and post, so the gaps are frequency, not basket size.",
+      "Intensity check: among customers with at least one post daytime order, daytime orders per active customer are 3.985 (night users) vs 3.968 (day-only) -- the headline post gap is the extensive margin (13.7% of night users have no post daytime order, while day-only customers have one by definition), not lower intensity among daytime-active customers. Night users' own daytime frequency is essentially flat pre to post (-0.015 orders/customer); the day-only cohort's rise is expected from conditioning on post-launch daytime activity.",
+      "None of these cohort contrasts is causal: cohort membership is defined by post-launch night ordering, so selection bias (who chooses to order at night, lifecycle/tenure mix, regression to the mean) can produce a negative diff-in-diff with no cannibalisation at all. Read them as description of who night users are, and use the randomised experiment for the causal daytime-spillover question about the fee waiver."
+    ],
+    "selection_bias": "Night users chose to order at night after launch. Anything that predicts that choice and also predicts daytime frequency (tenure, lifecycle stage, household routine, prior engagement) confounds the cohort contrast, and conditioning on post-launch behaviour can itself induce bias. The pre-launch gaps quantify part of this: the cohorts were not comparable at baseline.",
+    "causal_boundary": "Descriptive cohort gaps and diff-in-diff must not be quoted as cannibalisation caused by night ordering or by the launch. The causal daytime-spillover estimate for the fee waiver is the randomised experiment contrast in experiment_spillover; the launch effect itself is not identified by either analysis."
+  }
+}

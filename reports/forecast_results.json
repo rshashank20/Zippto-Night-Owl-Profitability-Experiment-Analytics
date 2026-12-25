@@ -1,0 +1,1494 @@
+{
+ "meta": {
+  "history_start": "2026-09-28",
+  "history_end": "2026-11-22",
+  "history_nights": 56,
+  "history_total_night_orders": 29343,
+  "forecast_start": "2026-11-23",
+  "forecast_end": "2026-12-20",
+  "forecast_weeks": [
+   "2026-11-23 to 2026-11-29",
+   "2026-11-30 to 2026-12-06",
+   "2026-12-07 to 2026-12-13",
+   "2026-12-14 to 2026-12-20"
+  ],
+  "selection_rule": "Lowest rolling-origin backtest WAPE per city (stated in module docstring before results); overall = sum of selected city forecasts.",
+  "backtest": "Rolling origin: train 28/35/42/49 nights, forecast next 7, refit and re-tune at each origin; train strictly before test.",
+  "prediction_intervals": "Residual-based: point +/- z * backtest RMSE of selected model * sqrt(ceil(h/7)); weekly bounds calibrated on backtest weekly-total errors, widened sqrt(week); overall daily bounds sum city bounds.",
+  "regime_assumption": "Current mixed experiment regime (waiver for treatment arm only) and unchanged unit economics continue."
+ },
+ "history_daily_mean_orders": {
+  "Bengaluru": 179.8214,
+  "Mumbai": 160.2321,
+  "Gurugram": 93.5536,
+  "Hyderabad": 90.375,
+  "Overall": 523.9821
+ },
+ "selected_models": {
+  "Bengaluru": {
+   "model": "ses",
+   "params": {
+    "alpha": 0.2
+   },
+   "backtest_rmse_sigma": 13.4125,
+   "backtest_sigma_week": 36.7066,
+   "backtest_wape_pct": 6.0457
+  },
+  "Mumbai": {
+   "model": "historical_average",
+   "params": {},
+   "backtest_rmse_sigma": 15.2709,
+   "backtest_sigma_week": 40.4199,
+   "backtest_wape_pct": 7.5741
+  },
+  "Gurugram": {
+   "model": "ses",
+   "params": {
+    "alpha": 0.05
+   },
+   "backtest_rmse_sigma": 8.0959,
+   "backtest_sigma_week": 27.7691,
+   "backtest_wape_pct": 6.8891
+  },
+  "Hyderabad": {
+   "model": "dow_regression",
+   "params": {},
+   "backtest_rmse_sigma": 9.2293,
+   "backtest_sigma_week": 31.1246,
+   "backtest_wape_pct": 8.9482
+  }
+ },
+ "unit_economics_used": {
+  "Overall": {
+   "variable_contribution_per_order": 48.7096,
+   "break_even_orders_per_store_night": 47.2186,
+   "fixed_cost_per_store_night": 2300.0
+  },
+  "Bengaluru": {
+   "variable_contribution_per_order": 49.3927,
+   "break_even_orders_per_store_night": 46.5656,
+   "fixed_cost_per_store_night": 2300.0
+  },
+  "Gurugram": {
+   "variable_contribution_per_order": 47.6847,
+   "break_even_orders_per_store_night": 48.2335,
+   "fixed_cost_per_store_night": 2300.0
+  },
+  "Hyderabad": {
+   "variable_contribution_per_order": 49.655,
+   "break_even_orders_per_store_night": 46.3196,
+   "fixed_cost_per_store_night": 2300.0
+  },
+  "Mumbai": {
+   "variable_contribution_per_order": 48.0083,
+   "break_even_orders_per_store_night": 47.9084,
+   "fixed_cost_per_store_night": 2300.0
+  }
+ },
+ "validation": [
+  {
+   "scope": "city",
+   "city": "Bengaluru",
+   "model": "ses",
+   "n_forecast_days": 28,
+   "mae": 10.4591,
+   "rmse": 13.4125,
+   "wape_pct": 6.0457,
+   "bias_orders": -0.0042,
+   "bias_pct": -0.0025,
+   "selected_for_city": true,
+   "final_alpha": 0.2,
+   "final_beta": NaN
+  },
+  {
+   "scope": "city",
+   "city": "Bengaluru",
+   "model": "holt",
+   "n_forecast_days": 28,
+   "mae": 10.7216,
+   "rmse": 14.1608,
+   "wape_pct": 6.1975,
+   "bias_orders": 3.2556,
+   "bias_pct": 1.8818,
+   "selected_for_city": false,
+   "final_alpha": 0.15,
+   "final_beta": 0.3
+  },
+  {
+   "scope": "city",
+   "city": "Bengaluru",
+   "model": "dow_regression",
+   "n_forecast_days": 28,
+   "mae": 11.6191,
+   "rmse": 14.2081,
+   "wape_pct": 6.7163,
+   "bias_orders": -6.681,
+   "bias_pct": -3.8618,
+   "selected_for_city": false,
+   "final_alpha": NaN,
+   "final_beta": NaN
+  },
+  {
+   "scope": "city",
+   "city": "Bengaluru",
+   "model": "historical_average",
+   "n_forecast_days": 28,
+   "mae": 12.567,
+   "rmse": 16.5812,
+   "wape_pct": 7.2641,
+   "bias_orders": 10.5854,
+   "bias_pct": 6.1187,
+   "selected_for_city": false,
+   "final_alpha": NaN,
+   "final_beta": NaN
+  },
+  {
+   "scope": "city",
+   "city": "Bengaluru",
+   "model": "seasonal_naive",
+   "n_forecast_days": 28,
+   "mae": 14.8571,
+   "rmse": 17.6979,
+   "wape_pct": 8.5879,
+   "bias_orders": -0.0714,
+   "bias_pct": -0.0413,
+   "selected_for_city": false,
+   "final_alpha": NaN,
+   "final_beta": NaN
+  },
+  {
+   "scope": "city",
+   "city": "Mumbai",
+   "model": "historical_average",
+   "n_forecast_days": 28,
+   "mae": 11.9509,
+   "rmse": 15.2709,
+   "wape_pct": 7.5741,
+   "bias_orders": 3.32,
+   "bias_pct": 2.1041,
+   "selected_for_city": true,
+   "final_alpha": NaN,
+   "final_beta": NaN
+  },
+  {
+   "scope": "city",
+   "city": "Mumbai",
+   "model": "ses",
+   "n_forecast_days": 28,
+   "mae": 12.1179,
+   "rmse": 15.3168,
+   "wape_pct": 7.68,
+   "bias_orders": 0.0887,
+   "bias_pct": 0.0562,
+   "selected_for_city": false,
+   "final_alpha": 0.05,
+   "final_beta": NaN
+  },
+  {
+   "scope": "city",
+   "city": "Mumbai",
+   "model": "seasonal_naive",
+   "n_forecast_days": 28,
+   "mae": 13.5357,
+   "rmse": 16.9295,
+   "wape_pct": 8.5785,
+   "bias_orders": -1.3214,
+   "bias_pct": -0.8375,
+   "selected_for_city": false,
+   "final_alpha": NaN,
+   "final_beta": NaN
+  },
+  {
+   "scope": "city",
+   "city": "Mumbai",
+   "model": "dow_regression",
+   "n_forecast_days": 28,
+   "mae": 14.4912,
+   "rmse": 18.0733,
+   "wape_pct": 9.1841,
+   "bias_orders": -8.8951,
+   "bias_pct": -5.6374,
+   "selected_for_city": false,
+   "final_alpha": NaN,
+   "final_beta": NaN
+  },
+  {
+   "scope": "city",
+   "city": "Mumbai",
+   "model": "holt",
+   "n_forecast_days": 28,
+   "mae": 23.2759,
+   "rmse": 33.2581,
+   "wape_pct": 14.7516,
+   "bias_orders": -13.7783,
+   "bias_pct": -8.7323,
+   "selected_for_city": false,
+   "final_alpha": 0.1,
+   "final_beta": 0.15
+  },
+  {
+   "scope": "city",
+   "city": "Gurugram",
+   "model": "ses",
+   "n_forecast_days": 28,
+   "mae": 6.3158,
+   "rmse": 8.0959,
+   "wape_pct": 6.8891,
+   "bias_orders": 1.7543,
+   "bias_pct": 1.9135,
+   "selected_for_city": true,
+   "final_alpha": 0.05,
+   "final_beta": NaN
+  },
+  {
+   "scope": "city",
+   "city": "Gurugram",
+   "model": "historical_average",
+   "n_forecast_days": 28,
+   "mae": 6.3429,
+   "rmse": 8.0783,
+   "wape_pct": 6.9186,
+   "bias_orders": 2.9095,
+   "bias_pct": 3.1736,
+   "selected_for_city": false,
+   "final_alpha": NaN,
+   "final_beta": NaN
+  },
+  {
+   "scope": "city",
+   "city": "Gurugram",
+   "model": "dow_regression",
+   "n_forecast_days": 28,
+   "mae": 7.4551,
+   "rmse": 9.3829,
+   "wape_pct": 8.1318,
+   "bias_orders": 1.982,
+   "bias_pct": 2.1619,
+   "selected_for_city": false,
+   "final_alpha": NaN,
+   "final_beta": NaN
+  },
+  {
+   "scope": "city",
+   "city": "Gurugram",
+   "model": "seasonal_naive",
+   "n_forecast_days": 28,
+   "mae": 8.3571,
+   "rmse": 10.5458,
+   "wape_pct": 9.1157,
+   "bias_orders": 1.3571,
+   "bias_pct": 1.4803,
+   "selected_for_city": false,
+   "final_alpha": NaN,
+   "final_beta": NaN
+  },
+  {
+   "scope": "city",
+   "city": "Gurugram",
+   "model": "holt",
+   "n_forecast_days": 28,
+   "mae": 15.8232,
+   "rmse": 23.7925,
+   "wape_pct": 17.2594,
+   "bias_orders": -8.6237,
+   "bias_pct": -9.4065,
+   "selected_for_city": false,
+   "final_alpha": 0.15,
+   "final_beta": 0.75
+  },
+  {
+   "scope": "city",
+   "city": "Hyderabad",
+   "model": "dow_regression",
+   "n_forecast_days": 28,
+   "mae": 7.8329,
+   "rmse": 9.2293,
+   "wape_pct": 8.9482,
+   "bias_orders": -3.2833,
+   "bias_pct": -3.7508,
+   "selected_for_city": true,
+   "final_alpha": NaN,
+   "final_beta": NaN
+  },
+  {
+   "scope": "city",
+   "city": "Hyderabad",
+   "model": "ses",
+   "n_forecast_days": 28,
+   "mae": 8.0174,
+   "rmse": 10.6386,
+   "wape_pct": 9.159,
+   "bias_orders": -2.2063,
+   "bias_pct": -2.5204,
+   "selected_for_city": false,
+   "final_alpha": 0.15,
+   "final_beta": NaN
+  },
+  {
+   "scope": "city",
+   "city": "Hyderabad",
+   "model": "historical_average",
+   "n_forecast_days": 28,
+   "mae": 8.2756,
+   "rmse": 10.0518,
+   "wape_pct": 9.454,
+   "bias_orders": 4.5677,
+   "bias_pct": 5.2181,
+   "selected_for_city": false,
+   "final_alpha": NaN,
+   "final_beta": NaN
+  },
+  {
+   "scope": "city",
+   "city": "Hyderabad",
+   "model": "seasonal_naive",
+   "n_forecast_days": 28,
+   "mae": 9.1071,
+   "rmse": 11.8578,
+   "wape_pct": 10.4039,
+   "bias_orders": 0.8214,
+   "bias_pct": 0.9384,
+   "selected_for_city": false,
+   "final_alpha": NaN,
+   "final_beta": NaN
+  },
+  {
+   "scope": "city",
+   "city": "Hyderabad",
+   "model": "holt",
+   "n_forecast_days": 28,
+   "mae": 9.4735,
+   "rmse": 12.5465,
+   "wape_pct": 10.8225,
+   "bias_orders": -4.6011,
+   "bias_pct": -5.2563,
+   "selected_for_city": false,
+   "final_alpha": 0.15,
+   "final_beta": 0.6
+  },
+  {
+   "scope": "overall_bottom_up",
+   "city": "Overall (bottom-up)",
+   "model": "ses",
+   "n_forecast_days": 28,
+   "mae": 17.9093,
+   "rmse": 23.0178,
+   "wape_pct": 3.5116,
+   "bias_orders": -0.3675,
+   "bias_pct": -0.0721,
+   "selected_for_city": false,
+   "final_alpha": 0.15,
+   "final_beta": NaN
+  },
+  {
+   "scope": "overall_bottom_up",
+   "city": "Overall (bottom-up)",
+   "model": "seasonal_naive",
+   "n_forecast_days": 28,
+   "mae": 18.6429,
+   "rmse": 24.9585,
+   "wape_pct": 3.6555,
+   "bias_orders": 0.7857,
+   "bias_pct": 0.1541,
+   "selected_for_city": false,
+   "final_alpha": NaN,
+   "final_beta": NaN
+  },
+  {
+   "scope": "overall_bottom_up",
+   "city": "Overall (bottom-up)",
+   "model": "dow_regression",
+   "n_forecast_days": 28,
+   "mae": 22.8429,
+   "rmse": 26.9349,
+   "wape_pct": 4.479,
+   "bias_orders": -16.8774,
+   "bias_pct": -3.3093,
+   "selected_for_city": false,
+   "final_alpha": NaN,
+   "final_beta": NaN
+  },
+  {
+   "scope": "overall_bottom_up",
+   "city": "Overall (bottom-up)",
+   "model": "historical_average",
+   "n_forecast_days": 28,
+   "mae": 23.4828,
+   "rmse": 29.9681,
+   "wape_pct": 4.6045,
+   "bias_orders": 21.3826,
+   "bias_pct": 4.1927,
+   "selected_for_city": false,
+   "final_alpha": NaN,
+   "final_beta": NaN
+  },
+  {
+   "scope": "overall_bottom_up",
+   "city": "Overall (bottom-up)",
+   "model": "holt",
+   "n_forecast_days": 28,
+   "mae": 27.3418,
+   "rmse": 33.5999,
+   "wape_pct": 5.3611,
+   "bias_orders": -23.7476,
+   "bias_pct": -4.6564,
+   "selected_for_city": false,
+   "final_alpha": 0.15,
+   "final_beta": 0.2
+  },
+  {
+   "scope": "overall_direct",
+   "city": "Overall (direct)",
+   "model": "ses",
+   "n_forecast_days": 28,
+   "mae": 16.8646,
+   "rmse": 22.0551,
+   "wape_pct": 3.3068,
+   "bias_orders": 2.2925,
+   "bias_pct": 0.4495,
+   "selected_for_city": false,
+   "final_alpha": 0.15,
+   "final_beta": NaN
+  },
+  {
+   "scope": "overall_direct",
+   "city": "Overall (direct)",
+   "model": "seasonal_naive",
+   "n_forecast_days": 28,
+   "mae": 18.6429,
+   "rmse": 24.9585,
+   "wape_pct": 3.6555,
+   "bias_orders": 0.7857,
+   "bias_pct": 0.1541,
+   "selected_for_city": false,
+   "final_alpha": NaN,
+   "final_beta": NaN
+  },
+  {
+   "scope": "overall_direct",
+   "city": "Overall (direct)",
+   "model": "dow_regression",
+   "n_forecast_days": 28,
+   "mae": 22.8429,
+   "rmse": 26.9349,
+   "wape_pct": 4.479,
+   "bias_orders": -16.8774,
+   "bias_pct": -3.3093,
+   "selected_for_city": false,
+   "final_alpha": NaN,
+   "final_beta": NaN
+  },
+  {
+   "scope": "overall_direct",
+   "city": "Overall (direct)",
+   "model": "historical_average",
+   "n_forecast_days": 28,
+   "mae": 23.4828,
+   "rmse": 29.9681,
+   "wape_pct": 4.6045,
+   "bias_orders": 21.3826,
+   "bias_pct": 4.1927,
+   "selected_for_city": false,
+   "final_alpha": NaN,
+   "final_beta": NaN
+  },
+  {
+   "scope": "overall_direct",
+   "city": "Overall (direct)",
+   "model": "holt",
+   "n_forecast_days": 28,
+   "mae": 27.1025,
+   "rmse": 33.1987,
+   "wape_pct": 5.3142,
+   "bias_orders": -11.7929,
+   "bias_pct": -2.3123,
+   "selected_for_city": false,
+   "final_alpha": 0.15,
+   "final_beta": 0.2
+  }
+ ],
+ "forecast_weekly": [
+  {
+   "granularity": "weekly",
+   "period_start": "2026-11-23",
+   "week": 1,
+   "city": "Bengaluru",
+   "model": "ses",
+   "forecast_orders": 1220.5241,
+   "pi80_low": 1173.4827,
+   "pi80_high": 1267.5655,
+   "pi95_low": 1148.5805,
+   "pi95_high": 1292.4678,
+   "orders_per_store_night": 43.5901,
+   "break_even_orders_per_store_night": 46.5656,
+   "gap_orders_per_store_night": -2.9755,
+   "gap_pct_of_break_even": -6.3898,
+   "variable_contribution_per_order_inr": 49.3927,
+   "projected_contribution_inr": -4115.0441
+  },
+  {
+   "granularity": "weekly",
+   "period_start": "2026-11-30",
+   "week": 2,
+   "city": "Bengaluru",
+   "model": "ses",
+   "forecast_orders": 1220.5241,
+   "pi80_low": 1153.9975,
+   "pi80_high": 1287.0507,
+   "pi95_low": 1118.7804,
+   "pi95_high": 1322.2678,
+   "orders_per_store_night": 43.5901,
+   "break_even_orders_per_store_night": 46.5656,
+   "gap_orders_per_store_night": -2.9755,
+   "gap_pct_of_break_even": -6.3898,
+   "variable_contribution_per_order_inr": 49.3927,
+   "projected_contribution_inr": -4115.0441
+  },
+  {
+   "granularity": "weekly",
+   "period_start": "2026-12-07",
+   "week": 3,
+   "city": "Bengaluru",
+   "model": "ses",
+   "forecast_orders": 1220.5241,
+   "pi80_low": 1139.046,
+   "pi80_high": 1302.0023,
+   "pi95_low": 1095.9141,
+   "pi95_high": 1345.1342,
+   "orders_per_store_night": 43.5901,
+   "break_even_orders_per_store_night": 46.5656,
+   "gap_orders_per_store_night": -2.9755,
+   "gap_pct_of_break_even": -6.3898,
+   "variable_contribution_per_order_inr": 49.3927,
+   "projected_contribution_inr": -4115.0441
+  },
+  {
+   "granularity": "weekly",
+   "period_start": "2026-12-14",
+   "week": 4,
+   "city": "Bengaluru",
+   "model": "ses",
+   "forecast_orders": 1220.5241,
+   "pi80_low": 1126.4413,
+   "pi80_high": 1314.607,
+   "pi95_low": 1076.6368,
+   "pi95_high": 1364.4114,
+   "orders_per_store_night": 43.5901,
+   "break_even_orders_per_store_night": 46.5656,
+   "gap_orders_per_store_night": -2.9755,
+   "gap_pct_of_break_even": -6.3898,
+   "variable_contribution_per_order_inr": 49.3927,
+   "projected_contribution_inr": -4115.0441
+  },
+  {
+   "granularity": "weekly",
+   "period_start": "2026-11-23",
+   "week": 1,
+   "city": "Mumbai",
+   "model": "historical_average",
+   "forecast_orders": 1121.625,
+   "pi80_low": 1069.8248,
+   "pi80_high": 1173.4252,
+   "pi95_low": 1042.4034,
+   "pi95_high": 1200.8466,
+   "orders_per_store_night": 40.058,
+   "break_even_orders_per_store_night": 47.9084,
+   "gap_orders_per_store_night": -7.8504,
+   "gap_pct_of_break_even": -16.3862,
+   "variable_contribution_per_order_inr": 48.0083,
+   "projected_contribution_inr": -10552.6976
+  },
+  {
+   "granularity": "weekly",
+   "period_start": "2026-11-30",
+   "week": 2,
+   "city": "Mumbai",
+   "model": "historical_average",
+   "forecast_orders": 1121.625,
+   "pi80_low": 1048.3684,
+   "pi80_high": 1194.8816,
+   "pi95_low": 1009.5887,
+   "pi95_high": 1233.6613,
+   "orders_per_store_night": 40.058,
+   "break_even_orders_per_store_night": 47.9084,
+   "gap_orders_per_store_night": -7.8504,
+   "gap_pct_of_break_even": -16.3862,
+   "variable_contribution_per_order_inr": 48.0083,
+   "projected_contribution_inr": -10552.6976
+  },
+  {
+   "granularity": "weekly",
+   "period_start": "2026-12-07",
+   "week": 3,
+   "city": "Mumbai",
+   "model": "historical_average",
+   "forecast_orders": 1121.625,
+   "pi80_low": 1031.9044,
+   "pi80_high": 1211.3456,
+   "pi95_low": 984.4092,
+   "pi95_high": 1258.8408,
+   "orders_per_store_night": 40.058,
+   "break_even_orders_per_store_night": 47.9084,
+   "gap_orders_per_store_night": -7.8504,
+   "gap_pct_of_break_even": -16.3862,
+   "variable_contribution_per_order_inr": 48.0083,
+   "projected_contribution_inr": -10552.6976
+  },
+  {
+   "granularity": "weekly",
+   "period_start": "2026-12-14",
+   "week": 4,
+   "city": "Mumbai",
+   "model": "historical_average",
+   "forecast_orders": 1121.625,
+   "pi80_low": 1018.0246,
+   "pi80_high": 1225.2254,
+   "pi95_low": 963.1818,
+   "pi95_high": 1280.0682,
+   "orders_per_store_night": 40.058,
+   "break_even_orders_per_store_night": 47.9084,
+   "gap_orders_per_store_night": -7.8504,
+   "gap_pct_of_break_even": -16.3862,
+   "variable_contribution_per_order_inr": 48.0083,
+   "projected_contribution_inr": -10552.6976
+  },
+  {
+   "granularity": "weekly",
+   "period_start": "2026-11-23",
+   "week": 1,
+   "city": "Gurugram",
+   "model": "ses",
+   "forecast_orders": 639.826,
+   "pi80_low": 604.2384,
+   "pi80_high": 675.4136,
+   "pi95_low": 585.3995,
+   "pi95_high": 694.2526,
+   "orders_per_store_night": 22.8509,
+   "break_even_orders_per_store_night": 48.2335,
+   "gap_orders_per_store_night": -25.3826,
+   "gap_pct_of_break_even": -52.6244,
+   "variable_contribution_per_order_inr": 47.6847,
+   "projected_contribution_inr": -33890.0992
+  },
+  {
+   "granularity": "weekly",
+   "period_start": "2026-11-30",
+   "week": 2,
+   "city": "Gurugram",
+   "model": "ses",
+   "forecast_orders": 639.826,
+   "pi80_low": 589.4976,
+   "pi80_high": 690.1545,
+   "pi95_low": 562.8553,
+   "pi95_high": 716.7968,
+   "orders_per_store_night": 22.8509,
+   "break_even_orders_per_store_night": 48.2335,
+   "gap_orders_per_store_night": -25.3826,
+   "gap_pct_of_break_even": -52.6244,
+   "variable_contribution_per_order_inr": 47.6847,
+   "projected_contribution_inr": -33890.0992
+  },
+  {
+   "granularity": "weekly",
+   "period_start": "2026-12-07",
+   "week": 3,
+   "city": "Gurugram",
+   "model": "ses",
+   "forecast_orders": 639.826,
+   "pi80_low": 578.1865,
+   "pi80_high": 701.4656,
+   "pi95_low": 545.5565,
+   "pi95_high": 734.0955,
+   "orders_per_store_night": 22.8509,
+   "break_even_orders_per_store_night": 48.2335,
+   "gap_orders_per_store_night": -25.3826,
+   "gap_pct_of_break_even": -52.6244,
+   "variable_contribution_per_order_inr": 47.6847,
+   "projected_contribution_inr": -33890.0992
+  },
+  {
+   "granularity": "weekly",
+   "period_start": "2026-12-14",
+   "week": 4,
+   "city": "Gurugram",
+   "model": "ses",
+   "forecast_orders": 639.826,
+   "pi80_low": 568.6508,
+   "pi80_high": 711.0012,
+   "pi95_low": 530.973,
+   "pi95_high": 748.6791,
+   "orders_per_store_night": 22.8509,
+   "break_even_orders_per_store_night": 48.2335,
+   "gap_orders_per_store_night": -25.3826,
+   "gap_pct_of_break_even": -52.6244,
+   "variable_contribution_per_order_inr": 47.6847,
+   "projected_contribution_inr": -33890.0992
+  },
+  {
+   "granularity": "weekly",
+   "period_start": "2026-11-23",
+   "week": 1,
+   "city": "Hyderabad",
+   "model": "dow_regression",
+   "forecast_orders": 579.6429,
+   "pi80_low": 539.7551,
+   "pi80_high": 619.5306,
+   "pi95_low": 518.6398,
+   "pi95_high": 640.6459,
+   "orders_per_store_night": 20.7015,
+   "break_even_orders_per_store_night": 46.3196,
+   "gap_orders_per_store_night": -25.6181,
+   "gap_pct_of_break_even": -55.3072,
+   "variable_contribution_per_order_inr": 49.655,
+   "projected_contribution_inr": -35617.8487
+  },
+  {
+   "granularity": "weekly",
+   "period_start": "2026-11-30",
+   "week": 2,
+   "city": "Hyderabad",
+   "model": "dow_regression",
+   "forecast_orders": 567.869,
+   "pi80_low": 511.4592,
+   "pi80_high": 624.2788,
+   "pi95_low": 481.5977,
+   "pi95_high": 654.1404,
+   "orders_per_store_night": 20.281,
+   "break_even_orders_per_store_night": 46.3196,
+   "gap_orders_per_store_night": -26.0386,
+   "gap_pct_of_break_even": -56.215,
+   "variable_contribution_per_order_inr": 49.655,
+   "projected_contribution_inr": -36202.477
+  },
+  {
+   "granularity": "weekly",
+   "period_start": "2026-12-07",
+   "week": 3,
+   "city": "Hyderabad",
+   "model": "dow_regression",
+   "forecast_orders": 556.0952,
+   "pi80_low": 487.0076,
+   "pi80_high": 625.1829,
+   "pi95_low": 450.4348,
+   "pi95_high": 661.7556,
+   "orders_per_store_night": 19.8605,
+   "break_even_orders_per_store_night": 46.3196,
+   "gap_orders_per_store_night": -26.4591,
+   "gap_pct_of_break_even": -57.1228,
+   "variable_contribution_per_order_inr": 49.655,
+   "projected_contribution_inr": -36787.1052
+  },
+  {
+   "granularity": "weekly",
+   "period_start": "2026-12-14",
+   "week": 4,
+   "city": "Hyderabad",
+   "model": "dow_regression",
+   "forecast_orders": 544.3214,
+   "pi80_low": 464.5459,
+   "pi80_high": 624.0969,
+   "pi95_low": 422.3153,
+   "pi95_high": 666.3275,
+   "orders_per_store_night": 19.4401,
+   "break_even_orders_per_store_night": 46.3196,
+   "gap_orders_per_store_night": -26.8796,
+   "gap_pct_of_break_even": -58.0306,
+   "variable_contribution_per_order_inr": 49.655,
+   "projected_contribution_inr": -37371.7334
+  },
+  {
+   "granularity": "weekly",
+   "period_start": "2026-11-23",
+   "week": 1,
+   "city": "Overall",
+   "model": "bottom_up_sum_of_cities",
+   "forecast_orders": 3561.618,
+   "pi80_low": 3465.6857,
+   "pi80_high": 3657.5503,
+   "pi95_low": 3414.9022,
+   "pi95_high": 3708.3338,
+   "orders_per_store_night": 31.8002,
+   "break_even_orders_per_store_night": 47.2186,
+   "gap_orders_per_store_night": -15.4184,
+   "gap_pct_of_break_even": -32.6533,
+   "variable_contribution_per_order_inr": 48.7096,
+   "projected_contribution_inr": -84114.9172
+  },
+  {
+   "granularity": "weekly",
+   "period_start": "2026-11-30",
+   "week": 2,
+   "city": "Overall",
+   "model": "bottom_up_sum_of_cities",
+   "forecast_orders": 3549.8442,
+   "pi80_low": 3414.1754,
+   "pi80_high": 3685.513,
+   "pi95_low": 3342.3567,
+   "pi95_high": 3757.3317,
+   "orders_per_store_night": 31.695,
+   "break_even_orders_per_store_night": 47.2186,
+   "gap_orders_per_store_night": -15.5236,
+   "gap_pct_of_break_even": -32.8759,
+   "variable_contribution_per_order_inr": 48.7096,
+   "projected_contribution_inr": -84688.415
+  },
+  {
+   "granularity": "weekly",
+   "period_start": "2026-12-07",
+   "week": 3,
+   "city": "Overall",
+   "model": "bottom_up_sum_of_cities",
+   "forecast_orders": 3538.0704,
+   "pi80_low": 3371.9107,
+   "pi80_high": 3704.2301,
+   "pi95_low": 3283.9511,
+   "pi95_high": 3792.1897,
+   "orders_per_store_night": 31.5899,
+   "break_even_orders_per_store_night": 47.2186,
+   "gap_orders_per_store_night": -15.6287,
+   "gap_pct_of_break_even": -33.0986,
+   "variable_contribution_per_order_inr": 48.7096,
+   "projected_contribution_inr": -85261.9129
+  },
+  {
+   "granularity": "weekly",
+   "period_start": "2026-12-14",
+   "week": 4,
+   "city": "Overall",
+   "model": "bottom_up_sum_of_cities",
+   "forecast_orders": 3526.2966,
+   "pi80_low": 3334.4319,
+   "pi80_high": 3718.1612,
+   "pi95_low": 3232.8649,
+   "pi95_high": 3819.7283,
+   "orders_per_store_night": 31.4848,
+   "break_even_orders_per_store_night": 47.2186,
+   "gap_orders_per_store_night": -15.7338,
+   "gap_pct_of_break_even": -33.3212,
+   "variable_contribution_per_order_inr": 48.7096,
+   "projected_contribution_inr": -85835.4108
+  }
+ ],
+ "scenarios": [
+  {
+   "city": "Bengaluru",
+   "period": "Week 1",
+   "scenario": "pessimistic",
+   "orders": 1173.4827,
+   "orders_per_store_night": 41.9101,
+   "projected_contribution_inr": -6438.5462
+  },
+  {
+   "city": "Bengaluru",
+   "period": "Week 1",
+   "scenario": "baseline",
+   "orders": 1220.5241,
+   "orders_per_store_night": 43.5901,
+   "projected_contribution_inr": -4115.0441
+  },
+  {
+   "city": "Bengaluru",
+   "period": "Week 1",
+   "scenario": "optimistic",
+   "orders": 1267.5655,
+   "orders_per_store_night": 45.2702,
+   "projected_contribution_inr": -1791.542
+  },
+  {
+   "city": "Bengaluru",
+   "period": "Week 2",
+   "scenario": "pessimistic",
+   "orders": 1153.9975,
+   "orders_per_store_night": 41.2142,
+   "projected_contribution_inr": -7400.9723
+  },
+  {
+   "city": "Bengaluru",
+   "period": "Week 2",
+   "scenario": "baseline",
+   "orders": 1220.5241,
+   "orders_per_store_night": 43.5901,
+   "projected_contribution_inr": -4115.0441
+  },
+  {
+   "city": "Bengaluru",
+   "period": "Week 2",
+   "scenario": "optimistic",
+   "orders": 1287.0507,
+   "orders_per_store_night": 45.9661,
+   "projected_contribution_inr": -829.1159
+  },
+  {
+   "city": "Bengaluru",
+   "period": "Week 3",
+   "scenario": "pessimistic",
+   "orders": 1139.046,
+   "orders_per_store_night": 40.6802,
+   "projected_contribution_inr": -8139.4678
+  },
+  {
+   "city": "Bengaluru",
+   "period": "Week 3",
+   "scenario": "baseline",
+   "orders": 1220.5241,
+   "orders_per_store_night": 43.5901,
+   "projected_contribution_inr": -4115.0441
+  },
+  {
+   "city": "Bengaluru",
+   "period": "Week 3",
+   "scenario": "optimistic",
+   "orders": 1302.0023,
+   "orders_per_store_night": 46.5001,
+   "projected_contribution_inr": -90.6204
+  },
+  {
+   "city": "Bengaluru",
+   "period": "Week 4",
+   "scenario": "pessimistic",
+   "orders": 1126.4413,
+   "orders_per_store_night": 40.23,
+   "projected_contribution_inr": -8762.0483
+  },
+  {
+   "city": "Bengaluru",
+   "period": "Week 4",
+   "scenario": "baseline",
+   "orders": 1220.5241,
+   "orders_per_store_night": 43.5901,
+   "projected_contribution_inr": -4115.0441
+  },
+  {
+   "city": "Bengaluru",
+   "period": "Week 4",
+   "scenario": "optimistic",
+   "orders": 1314.607,
+   "orders_per_store_night": 46.9502,
+   "projected_contribution_inr": 531.9601
+  },
+  {
+   "city": "Bengaluru",
+   "period": "4-week total",
+   "scenario": "pessimistic",
+   "orders": 4592.9674,
+   "orders_per_store_night": 41.0086,
+   "projected_contribution_inr": -30741.0346
+  },
+  {
+   "city": "Bengaluru",
+   "period": "4-week total",
+   "scenario": "baseline",
+   "orders": 4882.0965,
+   "orders_per_store_night": 43.5901,
+   "projected_contribution_inr": -16460.1764
+  },
+  {
+   "city": "Bengaluru",
+   "period": "4-week total",
+   "scenario": "optimistic",
+   "orders": 5171.2255,
+   "orders_per_store_night": 46.1717,
+   "projected_contribution_inr": -2179.3181
+  },
+  {
+   "city": "Mumbai",
+   "period": "Week 1",
+   "scenario": "pessimistic",
+   "orders": 1069.8248,
+   "orders_per_store_night": 38.208,
+   "projected_contribution_inr": -13039.5379
+  },
+  {
+   "city": "Mumbai",
+   "period": "Week 1",
+   "scenario": "baseline",
+   "orders": 1121.625,
+   "orders_per_store_night": 40.058,
+   "projected_contribution_inr": -10552.6976
+  },
+  {
+   "city": "Mumbai",
+   "period": "Week 1",
+   "scenario": "optimistic",
+   "orders": 1173.4252,
+   "orders_per_store_night": 41.908,
+   "projected_contribution_inr": -8065.8573
+  },
+  {
+   "city": "Mumbai",
+   "period": "Week 2",
+   "scenario": "pessimistic",
+   "orders": 1048.3684,
+   "orders_per_store_night": 37.4417,
+   "projected_contribution_inr": -14069.6209
+  },
+  {
+   "city": "Mumbai",
+   "period": "Week 2",
+   "scenario": "baseline",
+   "orders": 1121.625,
+   "orders_per_store_night": 40.058,
+   "projected_contribution_inr": -10552.6976
+  },
+  {
+   "city": "Mumbai",
+   "period": "Week 2",
+   "scenario": "optimistic",
+   "orders": 1194.8816,
+   "orders_per_store_night": 42.6743,
+   "projected_contribution_inr": -7035.7743
+  },
+  {
+   "city": "Mumbai",
+   "period": "Week 3",
+   "scenario": "pessimistic",
+   "orders": 1031.9044,
+   "orders_per_store_night": 36.8537,
+   "projected_contribution_inr": -14860.0314
+  },
+  {
+   "city": "Mumbai",
+   "period": "Week 3",
+   "scenario": "baseline",
+   "orders": 1121.625,
+   "orders_per_store_night": 40.058,
+   "projected_contribution_inr": -10552.6976
+  },
+  {
+   "city": "Mumbai",
+   "period": "Week 3",
+   "scenario": "optimistic",
+   "orders": 1211.3456,
+   "orders_per_store_night": 43.2623,
+   "projected_contribution_inr": -6245.3638
+  },
+  {
+   "city": "Mumbai",
+   "period": "Week 4",
+   "scenario": "pessimistic",
+   "orders": 1018.0246,
+   "orders_per_store_night": 36.358,
+   "projected_contribution_inr": -15526.3782
+  },
+  {
+   "city": "Mumbai",
+   "period": "Week 4",
+   "scenario": "baseline",
+   "orders": 1121.625,
+   "orders_per_store_night": 40.058,
+   "projected_contribution_inr": -10552.6976
+  },
+  {
+   "city": "Mumbai",
+   "period": "Week 4",
+   "scenario": "optimistic",
+   "orders": 1225.2254,
+   "orders_per_store_night": 43.7581,
+   "projected_contribution_inr": -5579.0169
+  },
+  {
+   "city": "Mumbai",
+   "period": "4-week total",
+   "scenario": "pessimistic",
+   "orders": 4168.1221,
+   "orders_per_store_night": 37.2154,
+   "projected_contribution_inr": -57495.5684
+  },
+  {
+   "city": "Mumbai",
+   "period": "4-week total",
+   "scenario": "baseline",
+   "orders": 4486.5,
+   "orders_per_store_night": 40.058,
+   "projected_contribution_inr": -42210.7903
+  },
+  {
+   "city": "Mumbai",
+   "period": "4-week total",
+   "scenario": "optimistic",
+   "orders": 4804.8779,
+   "orders_per_store_night": 42.9007,
+   "projected_contribution_inr": -26926.0122
+  },
+  {
+   "city": "Gurugram",
+   "period": "Week 1",
+   "scenario": "pessimistic",
+   "orders": 604.2384,
+   "orders_per_store_night": 21.5799,
+   "projected_contribution_inr": -35587.0824
+  },
+  {
+   "city": "Gurugram",
+   "period": "Week 1",
+   "scenario": "baseline",
+   "orders": 639.826,
+   "orders_per_store_night": 22.8509,
+   "projected_contribution_inr": -33890.0992
+  },
+  {
+   "city": "Gurugram",
+   "period": "Week 1",
+   "scenario": "optimistic",
+   "orders": 675.4136,
+   "orders_per_store_night": 24.1219,
+   "projected_contribution_inr": -32193.1161
+  },
+  {
+   "city": "Gurugram",
+   "period": "Week 2",
+   "scenario": "pessimistic",
+   "orders": 589.4976,
+   "orders_per_store_night": 21.0535,
+   "projected_contribution_inr": -36289.9958
+  },
+  {
+   "city": "Gurugram",
+   "period": "Week 2",
+   "scenario": "baseline",
+   "orders": 639.826,
+   "orders_per_store_night": 22.8509,
+   "projected_contribution_inr": -33890.0992
+  },
+  {
+   "city": "Gurugram",
+   "period": "Week 2",
+   "scenario": "optimistic",
+   "orders": 690.1545,
+   "orders_per_store_night": 24.6484,
+   "projected_contribution_inr": -31490.2027
+  },
+  {
+   "city": "Gurugram",
+   "period": "Week 3",
+   "scenario": "pessimistic",
+   "orders": 578.1865,
+   "orders_per_store_night": 20.6495,
+   "projected_contribution_inr": -36829.3602
+  },
+  {
+   "city": "Gurugram",
+   "period": "Week 3",
+   "scenario": "baseline",
+   "orders": 639.826,
+   "orders_per_store_night": 22.8509,
+   "projected_contribution_inr": -33890.0992
+  },
+  {
+   "city": "Gurugram",
+   "period": "Week 3",
+   "scenario": "optimistic",
+   "orders": 701.4656,
+   "orders_per_store_night": 25.0523,
+   "projected_contribution_inr": -30950.8383
+  },
+  {
+   "city": "Gurugram",
+   "period": "Week 4",
+   "scenario": "pessimistic",
+   "orders": 568.6508,
+   "orders_per_store_night": 20.309,
+   "projected_contribution_inr": -37284.0655
+  },
+  {
+   "city": "Gurugram",
+   "period": "Week 4",
+   "scenario": "baseline",
+   "orders": 639.826,
+   "orders_per_store_night": 22.8509,
+   "projected_contribution_inr": -33890.0992
+  },
+  {
+   "city": "Gurugram",
+   "period": "Week 4",
+   "scenario": "optimistic",
+   "orders": 711.0012,
+   "orders_per_store_night": 25.3929,
+   "projected_contribution_inr": -30496.133
+  },
+  {
+   "city": "Gurugram",
+   "period": "4-week total",
+   "scenario": "pessimistic",
+   "orders": 2340.5734,
+   "orders_per_store_night": 20.898,
+   "projected_contribution_inr": -145990.5038
+  },
+  {
+   "city": "Gurugram",
+   "period": "4-week total",
+   "scenario": "baseline",
+   "orders": 2559.3041,
+   "orders_per_store_night": 22.8509,
+   "projected_contribution_inr": -135560.397
+  },
+  {
+   "city": "Gurugram",
+   "period": "4-week total",
+   "scenario": "optimistic",
+   "orders": 2778.0349,
+   "orders_per_store_night": 24.8039,
+   "projected_contribution_inr": -125130.2901
+  },
+  {
+   "city": "Hyderabad",
+   "period": "Week 1",
+   "scenario": "pessimistic",
+   "orders": 539.7551,
+   "orders_per_store_night": 19.277,
+   "projected_contribution_inr": -37598.4741
+  },
+  {
+   "city": "Hyderabad",
+   "period": "Week 1",
+   "scenario": "baseline",
+   "orders": 579.6429,
+   "orders_per_store_night": 20.7015,
+   "projected_contribution_inr": -35617.8487
+  },
+  {
+   "city": "Hyderabad",
+   "period": "Week 1",
+   "scenario": "optimistic",
+   "orders": 619.5306,
+   "orders_per_store_night": 22.1261,
+   "projected_contribution_inr": -33637.2234
+  },
+  {
+   "city": "Hyderabad",
+   "period": "Week 2",
+   "scenario": "pessimistic",
+   "orders": 511.4592,
+   "orders_per_store_night": 18.2664,
+   "projected_contribution_inr": -39003.5042
+  },
+  {
+   "city": "Hyderabad",
+   "period": "Week 2",
+   "scenario": "baseline",
+   "orders": 567.869,
+   "orders_per_store_night": 20.281,
+   "projected_contribution_inr": -36202.477
+  },
+  {
+   "city": "Hyderabad",
+   "period": "Week 2",
+   "scenario": "optimistic",
+   "orders": 624.2788,
+   "orders_per_store_night": 22.2957,
+   "projected_contribution_inr": -33401.4497
+  },
+  {
+   "city": "Hyderabad",
+   "period": "Week 3",
+   "scenario": "pessimistic",
+   "orders": 487.0076,
+   "orders_per_store_night": 17.3931,
+   "projected_contribution_inr": -40217.649
+  },
+  {
+   "city": "Hyderabad",
+   "period": "Week 3",
+   "scenario": "baseline",
+   "orders": 556.0952,
+   "orders_per_store_night": 19.8605,
+   "projected_contribution_inr": -36787.1052
+  },
+  {
+   "city": "Hyderabad",
+   "period": "Week 3",
+   "scenario": "optimistic",
+   "orders": 625.1829,
+   "orders_per_store_night": 22.328,
+   "projected_contribution_inr": -33356.5614
+  },
+  {
+   "city": "Hyderabad",
+   "period": "Week 4",
+   "scenario": "pessimistic",
+   "orders": 464.5459,
+   "orders_per_store_night": 16.5909,
+   "projected_contribution_inr": -41332.9841
+  },
+  {
+   "city": "Hyderabad",
+   "period": "Week 4",
+   "scenario": "baseline",
+   "orders": 544.3214,
+   "orders_per_store_night": 19.4401,
+   "projected_contribution_inr": -37371.7334
+  },
+  {
+   "city": "Hyderabad",
+   "period": "Week 4",
+   "scenario": "optimistic",
+   "orders": 624.0969,
+   "orders_per_store_night": 22.2892,
+   "projected_contribution_inr": -33410.4826
+  },
+  {
+   "city": "Hyderabad",
+   "period": "4-week total",
+   "scenario": "pessimistic",
+   "orders": 2002.7679,
+   "orders_per_store_night": 17.8819,
+   "projected_contribution_inr": -158152.6115
+  },
+  {
+   "city": "Hyderabad",
+   "period": "4-week total",
+   "scenario": "baseline",
+   "orders": 2247.9286,
+   "orders_per_store_night": 20.0708,
+   "projected_contribution_inr": -145979.1643
+  },
+  {
+   "city": "Hyderabad",
+   "period": "4-week total",
+   "scenario": "optimistic",
+   "orders": 2493.0892,
+   "orders_per_store_night": 22.2597,
+   "projected_contribution_inr": -133805.7171
+  },
+  {
+   "city": "Overall",
+   "period": "Week 1",
+   "scenario": "pessimistic",
+   "orders": 3465.6857,
+   "orders_per_store_night": 30.9436,
+   "projected_contribution_inr": -88787.7451
+  },
+  {
+   "city": "Overall",
+   "period": "Week 1",
+   "scenario": "baseline",
+   "orders": 3561.618,
+   "orders_per_store_night": 31.8002,
+   "projected_contribution_inr": -84114.9172
+  },
+  {
+   "city": "Overall",
+   "period": "Week 1",
+   "scenario": "optimistic",
+   "orders": 3657.5503,
+   "orders_per_store_night": 32.6567,
+   "projected_contribution_inr": -79442.0892
+  },
+  {
+   "city": "Overall",
+   "period": "Week 2",
+   "scenario": "pessimistic",
+   "orders": 3414.1754,
+   "orders_per_store_night": 30.4837,
+   "projected_contribution_inr": -91296.7917
+  },
+  {
+   "city": "Overall",
+   "period": "Week 2",
+   "scenario": "baseline",
+   "orders": 3549.8442,
+   "orders_per_store_night": 31.695,
+   "projected_contribution_inr": -84688.415
+  },
+  {
+   "city": "Overall",
+   "period": "Week 2",
+   "scenario": "optimistic",
+   "orders": 3685.513,
+   "orders_per_store_night": 32.9064,
+   "projected_contribution_inr": -78080.0384
+  },
+  {
+   "city": "Overall",
+   "period": "Week 3",
+   "scenario": "pessimistic",
+   "orders": 3371.9107,
+   "orders_per_store_night": 30.1063,
+   "projected_contribution_inr": -93355.4884
+  },
+  {
+   "city": "Overall",
+   "period": "Week 3",
+   "scenario": "baseline",
+   "orders": 3538.0704,
+   "orders_per_store_night": 31.5899,
+   "projected_contribution_inr": -85261.9129
+  },
+  {
+   "city": "Overall",
+   "period": "Week 3",
+   "scenario": "optimistic",
+   "orders": 3704.2301,
+   "orders_per_store_night": 33.0735,
+   "projected_contribution_inr": -77168.3375
+  },
+  {
+   "city": "Overall",
+   "period": "Week 4",
+   "scenario": "pessimistic",
+   "orders": 3334.4319,
+   "orders_per_store_night": 29.7717,
+   "projected_contribution_inr": -95181.0667
+  },
+  {
+   "city": "Overall",
+   "period": "Week 4",
+   "scenario": "baseline",
+   "orders": 3526.2966,
+   "orders_per_store_night": 31.4848,
+   "projected_contribution_inr": -85835.4108
+  },
+  {
+   "city": "Overall",
+   "period": "Week 4",
+   "scenario": "optimistic",
+   "orders": 3718.1612,
+   "orders_per_store_night": 33.1979,
+   "projected_contribution_inr": -76489.7548
+  },
+  {
+   "city": "Overall",
+   "period": "4-week total",
+   "scenario": "pessimistic",
+   "orders": 13586.2037,
+   "orders_per_store_night": 30.3263,
+   "projected_contribution_inr": -368621.0919
+  },
+  {
+   "city": "Overall",
+   "period": "4-week total",
+   "scenario": "baseline",
+   "orders": 14175.8292,
+   "orders_per_store_night": 31.6425,
+   "projected_contribution_inr": -339900.6559
+  },
+  {
+   "city": "Overall",
+   "period": "4-week total",
+   "scenario": "optimistic",
+   "orders": 14765.4546,
+   "orders_per_store_night": 32.9586,
+   "projected_contribution_inr": -311180.2199
+  }
+ ],
+ "waiver_sensitivity": {
+  "treatment_order_lift_pct": 14.855,
+  "treatment_share_of_assigned": 0.5023,
+  "if_waiver_removed_for_all": {
+   "demand_change_pct": -6.944,
+   "implied_4wk_orders": 13191.4612
+  },
+  "if_waiver_extended_to_all": {
+   "demand_change_pct": 6.8795,
+   "implied_4wk_orders": 15151.0524
+  },
+  "assumptions": "Experiment lift persists at scale; no spillovers; assigned-arm mix approximates order mix; demand sensitivity only, fee/contribution effects excluded."
+ },
+ "caveats": [
+  "Only 56 nights of history; no festival/holiday, weather, marketing or competitor effects are modelled.",
+  "Backtest observes 7-day horizons; weeks 2-4 extrapolate the same models and intervals widen by sqrt(week) as an assumption.",
+  "Scenarios are conditional on the 80% interval and unchanged unit economics - not guarantees.",
+  "History includes both experiment arms; changing the waiver regime changes demand (see waiver_sensitivity).",
+  "Projected contribution holds variable contribution/order and fixed store cost at historical unit economics."
+ ]
+}
