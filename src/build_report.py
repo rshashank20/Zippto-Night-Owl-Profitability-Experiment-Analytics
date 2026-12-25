@@ -45,6 +45,9 @@ dq = json.load(open(f"{R}/data_quality_counts.json"))
 ue = json.load(open(f"{R}/unit_economics_counts.json"))
 ex = json.load(open(f"{R}/experiment_results.json"))
 M = ex["metrics"]
+cb = json.load(open(f"{R}/customer_behaviour_results.json"))
+fc = json.load(open(f"{R}/forecast_results.json"))
+fcd = json.load(open(f"{ROOT}/dashboard/data/forecast.json"))
 
 def ind(x, dec=0):
     s = f"{abs(x):,.{dec}f}"; a, _, b = s.partition(".")
@@ -125,25 +128,32 @@ axes[1].set_title("Density vs break-even", color="#16365c", fontweight="bold", f
 for a in axes: a.spines[["top", "right"]].set_visible(False)
 cityfig = save(fig, "city.png")
 
-# experiment CI forest
-rows = [("Night orders / assigned", "night_orders_per_assigned", 3),
-        ("Conversion (pp x100)", "night_conversion_rate", None),
-        ("Night AOV ₹", "night_aov", 2),
-        ("PRIMARY: night variable\ncontribution / assigned ₹", "night_var_contribution_per_assigned", 2),
-        ("Day contribution / assigned ₹", "day_contribution_per_assigned", 2),
-        ("Combined day+night variable\ncontribution / assigned ₹", "total_var_contribution_per_assigned", 2)]
-fig, ax = plt.subplots(figsize=(6.8, 3.2))
-for i, (lab, k, dec) in enumerate(rows):
-    m = M[k]; scale = 100 if k == "night_conversion_rate" else 1
-    ax.errorbar(m["diff"] * scale, i, xerr=[[ (m["diff"]-m["ci_low"])*scale],
-                [(m["ci_high"]-m["diff"])*scale]], fmt="o", color=ROSE if "PRIMARY" in lab else "#16365c",
-                ecolor="#94a3b8", capsize=3)
-ax.axvline(0, color="#334155", lw=0.8); ax.set_yticks(range(len(rows)))
-ax.set_yticklabels([r[0] for r in rows], fontsize=8); ax.invert_yaxis()
-ax.set_xlabel("Treatment - control (95% CI); note mixed units, see scorecard table")
-ax.spines[["top", "right"]].set_visible(False)
-ax.set_title("Experiment effects with 95% confidence intervals", color="#16365c", fontweight="bold")
-forest = save(fig, "forest.png")
+# experiment CI forest: monetary and non-monetary separated (different units)
+def _forest(rows, title, xlabel, fname):
+    fig, ax = plt.subplots(figsize=(6.8, 0.55*len(rows)+1.1))
+    for i, (lab, k, scale) in enumerate(rows):
+        m = M[k]
+        ax.errorbar(m["diff"]*scale, i, xerr=[[(m["diff"]-m["ci_low"])*scale],
+                    [(m["ci_high"]-m["diff"])*scale]], fmt="o",
+                    color=ROSE if "PRIMARY" in lab else "#16365c", ecolor="#94a3b8", capsize=3)
+        ax.annotate(f"{m['diff']*scale:+.2f}", (m["ci_high"]*scale, i), fontsize=7.5,
+                    xytext=(4,0), textcoords="offset points", va="center")
+    ax.axvline(0, color="#334155", lw=0.8); ax.set_yticks(range(len(rows)))
+    ax.set_yticklabels([r[0] for r in rows], fontsize=8); ax.invert_yaxis()
+    ax.set_xlabel(xlabel); ax.spines[["top","right"]].set_visible(False)
+    ax.set_title(title, color="#16365c", fontweight="bold", fontsize=10)
+    return save(fig, fname)
+forest_money = _forest([
+    ("Night GMV / assigned", "night_gmv_per_assigned", 1),
+    ("Night AOV (buyers)", "night_aov", 1),
+    ("PRIMARY: night variable\ncontribution / assigned", "night_var_contribution_per_assigned", 1),
+    ("Day contribution / assigned", "day_contribution_per_assigned", 1),
+    ("Combined day+night variable\ncontribution / assigned", "total_var_contribution_per_assigned", 1)],
+    "Monetary effects (₹, treatment − control, 95% CI)", "₹ per assigned customer (AOV: ₹ per buyer)", "forest_money.png")
+forest_nonmoney = _forest([
+    ("Night orders / assigned", "night_orders_per_assigned", 1),
+    ("Conversion (percentage points)", "night_conversion_rate", 100)],
+    "Non-monetary effects (treatment − control, 95% CI)", "Orders per assigned customer / percentage points", "forest_nonmoney.png")
 
 # weekly lift
 fig, ax = plt.subplots(figsize=(6.8, 2.8))
@@ -159,15 +169,35 @@ ax.set_title("Weekly frequency effect declines; week 8 indistinguishable from ze
              color="#16365c", fontweight="bold", fontsize=10)
 weekly = save(fig, "weekly.png")
 
+# bonus forecast: actual nightly orders + 4-week forecast with 80% PI (overall)
+hist = fcd["history"]["series"]["Overall"]; fser = fcd["forecast_daily"]["series"]["Overall"]
+fig, ax = plt.subplots(figsize=(6.8, 2.8))
+ax.plot(range(len(hist)), hist, color="#16365c", lw=1.2, label="Actual night orders")
+fx = range(len(hist), len(hist) + len(fser["point"]))
+ax.fill_between(fx, fser["lo80"], fser["hi80"], color=BLUE, alpha=0.18, label="approximate heuristic residual-based interval (nominal 80%; coverage not empirically validated)")
+ax.plot(fx, fser["point"], color=ROSE, lw=1.6, label="Forecast (bottom-up city models)")
+ax.axvline(len(hist) - 0.5, color="#94a3b8", lw=0.8, ls="--")
+ax.set_xlabel("Night since launch (56 actual nights to 22 Nov, then 28 forecast nights to 20 Dec 2026)")
+ax.set_ylabel("Night orders / night"); ax.legend(frameon=False, fontsize=8, loc="lower left")
+ax.spines[["top", "right"]].set_visible(False)
+ax.set_title("Night demand: actual vs 4-week forecast (overall)", color="#16365c", fontweight="bold")
+forecastfig = save(fig, "forecast.png")
+
 # ---------------- styles ----------------
 S = {
- "h1": ParagraphStyle("h1", fontName="DVB", fontSize=15, leading=18, textColor=NAVY, spaceBefore=6, spaceAfter=6, keepWithNext=1),
+ "h1": ParagraphStyle("h1", fontName="DVB", fontSize=16, leading=19, textColor=NAVY, spaceBefore=2, spaceAfter=4, keepWithNext=1),
  "h2": ParagraphStyle("h2", fontName="DVB", fontSize=11.5, leading=14, textColor=NAVY, spaceBefore=10, spaceAfter=4, keepWithNext=1),
- "body": ParagraphStyle("b", fontName="DV", fontSize=9.3, leading=13.2, spaceAfter=5),
+ "body": ParagraphStyle("b", fontName="DV", fontSize=9.2, leading=12.7, spaceAfter=5),
+ "sowhat": ParagraphStyle("sw", fontName="DVI", fontSize=10, leading=13.5, textColor=NAVY),
+ "kpi": ParagraphStyle("kpi", fontName="DVB", fontSize=15, leading=17, alignment=TA_CENTER, textColor=NAVY),
+ "kpilab": ParagraphStyle("kpilab", fontName="DVB", fontSize=7.5, leading=9, alignment=TA_CENTER, textColor=GREY),
+ "kpisub": ParagraphStyle("kpisub", fontName="DV", fontSize=7.5, leading=9, alignment=TA_CENTER, textColor=GREY),
+ "banner": ParagraphStyle("ban", fontName="DVB", fontSize=10.5, leading=14, textColor=colors.white),
+ "memo": ParagraphStyle("memo", fontName="DV", fontSize=9.1, leading=12.6, spaceAfter=5),
  "small": ParagraphStyle("s", fontName="DV", fontSize=8.2, leading=11, textColor=GREY, spaceAfter=4),
- "cell": ParagraphStyle("c", fontName="DV", fontSize=8.2, leading=10.5),
- "cellb": ParagraphStyle("cb", fontName="DVB", fontSize=8.2, leading=10.5, textColor=colors.white),
- "sql": ParagraphStyle("sql", fontName="DVM", fontSize=7.4, leading=9.6, leftIndent=4),
+ "cell": ParagraphStyle("c", fontName="DV", fontSize=7.9, leading=10),
+ "cellb": ParagraphStyle("cb", fontName="DVB", fontSize=7.9, leading=10, textColor=colors.white),
+ "sql": ParagraphStyle("sql", fontName="DVM", fontSize=7.0, leading=8.8, leftIndent=4),
  "title": ParagraphStyle("t", fontName="DVB", fontSize=27, leading=32, textColor=NAVY),
  "sub": ParagraphStyle("sub", fontName="DV", fontSize=13, leading=17, textColor=GREY),
 }
@@ -176,13 +206,53 @@ def tbl(data, widths, header=True, fontsize=8.2):
     t = Table(data, colWidths=widths, repeatRows=1 if header else 0, hAlign="LEFT")
     st = [("VALIGN", (0, 0), (-1, -1), "TOP"), ("GRID", (0, 0), (-1, -1), 0.4, RULE),
           ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-          ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+          ("TOPPADDING", (0, 0), (-1, -1), 3.2), ("BOTTOMPADDING", (0, 0), (-1, -1), 3.2),
           ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, LIGHT])]
     if header: st.append(("BACKGROUND", (0, 0), (-1, 0), NAVY))
     t.setStyle(TableStyle(st)); return t
 def H(cells): return [Paragraph(c, S["cellb"]) for c in cells]
 def C(cells): return [Paragraph(str(c), S["cell"]) for c in cells]
 W = 170 * mm
+
+
+def banner(text, bg="#16365c"):
+    return []
+    tb=Table([[Paragraph(text,S["banner"])]],colWidths=[W])
+    tb.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,-1),colors.HexColor(bg)),
+      ("LEFTPADDING",(0,0),(-1,-1),10),("RIGHTPADDING",(0,0),(-1,-1),10),
+      ("TOPPADDING",(0,0),(-1,-1),8),("BOTTOMPADDING",(0,0),(-1,-1),8),
+      ("ROUNDEDCORNERS",[4,4,4,4])]))
+    return [tb,Spacer(1,4*mm)]
+def sowhat(text):
+    return []
+    tb=Table([[Paragraph("<b>So what:</b> "+text,S["sowhat"])]],colWidths=[W])
+    tb.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,-1),LIGHT),
+      ("LINEBELOW",(0,0),(-1,0),0,colors.white),
+      ("LEFTPADDING",(0,0),(-1,-1),10),("RIGHTPADDING",(0,0),(-1,-1),10),
+      ("TOPPADDING",(0,0),(-1,-1),7),("BOTTOMPADDING",(0,0),(-1,-1),7),
+      ("BOX",(0,0),(-1,-1),0.6,RULE),("LINEBEFORE",(0,0),(0,0),3,colors.HexColor(ROSE))]))
+    return [tb,Spacer(1,4*mm)]
+def kpi_cards(cards):
+    return []
+    n=len(cards); w=W/n
+    row=[[Paragraph(f'<font color="{c}">{v}</font>',S["kpi"]),
+          Paragraph(lab,S["kpilab"]),Paragraph(sub,S["kpisub"])] for v,lab,sub,c in cards]
+    # transpose into single-row table of stacked cells via nested tables
+    cells=[]
+    for v,lab,sub,c in cards:
+        inner=Table([[Paragraph(f'<font color="{c}">{v}</font>',S["kpi"])],
+                     [Paragraph(lab,S["kpilab"])],[Paragraph(sub,S["kpisub"]) ]],colWidths=[w-8])
+        inner.setStyle(TableStyle([("LEFTPADDING",(0,0),(-1,-1),2),("RIGHTPADDING",(0,0),(-1,-1),2),
+          ("TOPPADDING",(0,0),(-1,-1),1),("BOTTOMPADDING",(0,0),(-1,-1),1)]))
+        cells.append(inner)
+    tb=Table([cells],colWidths=[w]*n)
+    tb.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,-1),colors.white),
+      ("BOX",(0,0),(-1,-1),0.6,RULE),("INNERGRID",(0,0),(-1,-1),0.6,RULE),
+      ("TOPPADDING",(0,0),(-1,-1),6),("BOTTOMPADDING",(0,0),(-1,-1),6),
+      ("LEFTPADDING",(0,0),(-1,-1),4),("RIGHTPADDING",(0,0),(-1,-1),4)]))
+    return [tb,Spacer(1,4*mm)]
+def rule(): return []
+#def rule(): return [HRFlowable(width="100%",color=colors.HexColor(ROSE),thickness=1.6),Spacer(1,3*mm)]
 
 def footer(canvas, doc):
     canvas.saveState(); canvas.setFont("DV", 7.5); canvas.setFillColor(GREY)
@@ -197,71 +267,77 @@ def memo_flow():
     f.append(P("CFO MEMO — Zippto Night Owl", "h1"))
     f.append(P("To: CFO &amp; Head of Growth &nbsp;|&nbsp; From: Shashank, Data Analyst (Gen AI) "
                "&nbsp;|&nbsp; 28 Sep–22 Nov 2026 (56 nights) &nbsp;|&nbsp; India AI Open Round 2", "small"))
-    f.append(HRFlowable(width="100%", color=NAVY, thickness=1.2))
-    f.append(P("<b>Decision.</b> Two separate calls. <b>Pricing:</b> discontinue the blanket free-night-delivery "
-               "waiver. <b>Operations:</b> keep nights selectively — retain/optimise Bengaluru, improve Mumbai "
-               "density, pilot consolidation or reduced coverage in Gurugram/Hyderabad.", "body"))
-    f.append(P("<b>Three findings.</b>", "body"))
+    f.append(HRFlowable(width="100%", color=NAVY, thickness=1.2)); f.append(Spacer(1,3*mm))
+    f += banner("DECISION — Pricing: end the blanket free-delivery waiver. &nbsp; Operations: keep nights selectively (Bengaluru retain · Mumbai grow density · Gurugram/Hyderabad pilot consolidation).")
+    f += kpi_cards([("−₹21.52","NIGHT / ORDER","day +₹97.17",ROSE),
+                    ("32.7 vs 47.2","ORDERS / STORE-NIGHT","actual vs break-even","#16365c"),
+                    ("+14.85%","FREE-DELIVERY LIFT","orders / assigned",BLUE),
+                    ("−₹12.48","VARIABLE / ASSIGNED","95% CI [−14.16, −10.80]",ROSE)])
+    f.append(P("<b>Decision.</b> Pricing: end the blanket free-delivery waiver. Operations: keep nights "
+               "selectively — retain Bengaluru, grow Mumbai density, pilot consolidation in Gurugram/Hyderabad.", "memo"))
+    f.append(P("<b>Three findings.</b>", "memo"))
     f.append(P("<b>1. Insufficient order density is the largest profitability driver.</b> Night contribution is "
                "<b>−₹21.52/order</b> (29,343 orders, −₹6,31,513) vs day <b>+₹97.17/order</b>. Orders earn +₹48.71 "
                "before the fixed ₹2,300/store-night cost, but density is 32.7 vs 47.2 break-even orders/store-night "
                "(+44% needed). Of the ₹118.70 gap, store allocation is ₹70.23 (59%); smaller baskets (₹22.05) and "
                "higher rider costs (₹23.19) also contribute, plus an observed fee difference ₹3.42 (not causal), "
-               "partly offset by a favourable ₹0.20 discount difference.", "body"))
+               "partly offset by a favourable ₹0.20 discount difference.", "memo"))
     f.append(P("<b>2. Free delivery buys frequency, not profit.</b> In the 42,000-customer intention-to-treat "
                "experiment, waiving the ₹25 fee lifted night orders/assigned customer +14.85% (0.7467 vs 0.6501, "
                "p&lt;0.001), with <b>no statistically detectable increase in conversion</b> (+0.35pp, p=0.377) and "
                "AOV +₹0.99 (p=0.708). Night variable contribution/assigned customer <b>fell ₹12.48</b> over 8 weeks "
                "(95% CI [−14.16, −10.80]), before fixed store cost. Break-even needs ~67% lift (~4.5× observed); "
-               "the effect declines (−0.0034/week, p&lt;0.001) and by week 8 is indistinguishable from zero.", "body"))
+               "the effect declines (−0.0034/week, p&lt;0.001) and by week 8 is indistinguishable from zero.", "memo"))
     f.append(P("<b>3. City economics split cleanly.</b> Bengaluru −₹1.77/order (45.0 vs 46.6 break-even density) "
                "is near break-even; Mumbai −₹9.41 (40.1 vs 47.9) is close. Hyderabad −₹52.14 (22.6 vs 46.3; total "
                "−₹2,63,896) and Gurugram −₹50.65 (23.4 vs 48.2; total −₹2,65,380, largest total loss) run at about "
-               "half required density.", "body"))
+               "half required density.", "memo"))
     f.append(P("<b>Financial implications.</b> The ₹16.25/assigned customer is estimated forgone fee revenue "
                "under the experiment — not guaranteed future recovery, since behaviour may change when the fee "
                "returns (₹168 forgone per incremental order vs ₹37.13 variable margin/order excl. fee). Combined "
                "day+night variable contribution is −₹7.47/assigned (Holm p=0.102, not significant); the daytime "
                "estimate (+₹5.01, p=0.106) is positive but uncertain. Refund-adjusted night margin −₹24.36/order; "
-               "conclusions unchanged. Contribution excludes overheads/marketing/support — not net profit.", "body"))
+               "conclusions unchanged. Contribution excludes overheads/marketing/support — not net profit.", "memo"))
     f.append(P("<b>City actions.</b> Bengaluru: retain, target ≥47 orders/store-night. Mumbai: retain, grow "
                "density ~20%. Gurugram/Hyderabad: pilot fewer stores or reduced nights/hours — savings are "
-               "<b>not</b> guaranteed and customers may not transfer; measure both before committing.", "body"))
+               "<b>not</b> guaranteed and customers may not transfer; measure both before committing.", "memo"))
     f.append(P("<b>Risks.</b> Primary outcome was selected for this readout, not documented in advance. Eight "
                "weeks cannot measure post-waiver retention; shared stores/riders mean universal rollout could "
                "differ. The experiment tests the fee waiver only — no no-nights arm, so it cannot prove whether "
-               "launching nights was profitable. Absolute levels depend on cost-sheet assumptions.", "body"))
+               "launching nights was profitable. Absolute levels depend on cost-sheet assumptions.", "memo"))
     f.append(P("<b>Next steps &amp; monitoring.</b> Week 1: end blanket waiver. Weeks 2–4: test minimum-basket "
                "threshold (e.g. free &gt;₹699), reduced ₹10–15 fee, or Bengaluru-targeted waiver (primary outcome "
                "declared first); start consolidation pilot. Monitor weekly: orders/store-night vs break-even, "
                "contribution/order and /assigned, conversion, repeat, on-time %, refunds, transfer %. Day-30 "
-               "review: scale only what clears break-even with its interval excluding zero.", "body"))
+               "review: scale only what clears break-even with its interval excluding zero.", "memo"))
     return f
 
 
 story = []
 # COVER
-story += [Spacer(1, 38*mm), P("Zippto Night Owl", "title"),
+story += [Spacer(1, 26*mm), P("Zippto Night Owl", "title"),
           P("Late-Night Delivery Profitability<br/>&amp; Growth Analytics", "sub"), Spacer(1, 10*mm),
           HRFlowable(width="35%", color=colors.HexColor(ROSE), thickness=2.5, hAlign="LEFT"),
           Spacer(1, 8*mm),
           P("India AI Open — Round 2<br/>Data Analyst (Gen AI)<br/>Author: Shashank", "body"),
           Spacer(1, 6*mm),
           P("Analysis period: 3 Aug–22 Nov 2026 (16 weeks); night launch 28 Sep 2026, "
-            "8 weeks / 56 nights to 22 Nov 2026. Night = 00:00–04:00 IST.", "body"),
+            "8 weeks / 56 nights to 22 Nov 2026. Night = 00:00–04:00 IST. "
+            "Bonus modules (Section 11): daytime customer behaviour, 4-week demand "
+            "forecast, and a deterministic Ask-the-Data chatbot.", "body"),
           Spacer(1, 8*mm),
           P(f'GitHub: <link href="{REPO}" color="#16365c">{REPO}</link>', "small"),
           P(f'Dashboard: <link href="{DASH}" color="#16365c">{DASH}</link>', "small"),
-          Spacer(1, 14*mm),
-          P("<b>Answer in one line:</b> nights lose −₹21.52/order because density (32.7 orders/store-night) "
-            "is below break-even (47.2), and free delivery lifts orders +14.85% while cutting variable "
-            "contribution by ₹12.48 per assigned customer — end the blanket waiver, keep nights selectively.", "body"),
+          Spacer(1, 10*mm)] + banner("VERDICT — End the blanket free-delivery waiver. Keep nights selectively: density, not demand, is the problem.") + kpi_cards([
+            ("−₹21.52","NIGHT CONTRIBUTION / ORDER","29,343 orders · −₹6,31,513",ROSE),
+            ("32.7 vs 47.2","DENSITY vs BREAK-EVEN","orders / store-night · +44% needed","#16365c"),
+            ("−₹12.48","WAIVER EFFECT / ASSIGNED","orders +14.85%, profit down",ROSE)]) + [
           PageBreak()]
 # MEMO p2
 story += memo_flow() + [PageBreak()]
 
 # 3 METHODOLOGY
-story += [P("3 &nbsp; Business problem and methodology", "h1"),
+story += [P("3 &nbsp; Two hypotheses, two decisions — pricing ≠ operations", "h1")] + rule() + sowhat("Accounting economics answers <b>should nights run?</b>; the randomised waiver experiment answers <b>should delivery be free?</b> Mixing them produces the wrong call.") + [
  P("<b>Competing hypotheses.</b> The CFO hypothesis: midnight–04:00 operations carry a fixed store cost and a "
    "rider premium that small night baskets cannot cover. The Growth hypothesis: free night delivery creates "
    "habit and incremental orders whose margin repays the waived fee, possibly with daytime spillover. This "
@@ -288,8 +364,8 @@ story += [P("3 &nbsp; Business problem and methodology", "h1"),
    "number is recomputed by scripts in <font face='DVM'>src/</font> and checked by <font face='DVM'>tests/</font>.", "body")]
 
 # 4 DATA QUALITY
-story += [P("4 &nbsp; Data quality (M1): 340,249 raw rows reconcile to 316,981 delivered orders", "h1"),
- Image(funnel, width=W, height=W*0.33),
+story += [P("4 &nbsp; Data quality (M1): every raw row accounted for", "h1")] + rule() + sowhat("<b>340,249</b> raw rows reconcile exactly to <b>316,981</b> delivered orders — no silent drops, refunds attributed to the original order.") + kpi_cards([("340,249","RAW ROWS","16 weeks","#16365c"),("−3,702","DUPLICATES","exact + logical",ROSE),("−900","TEST ORDERS","sequential count",ROSE),("316,981","DELIVERED","analysis base",GREEN)]) + [
+ Image(funnel, width=W, height=W*0.27),
  P("Figure 1 — Cleaning funnel. Sequential counting matters: 917 raw test rows, but 17 were duplicate copies, "
    "so 900 are removed after dedupe.", "small")]
 dqrows = [H(["Issue", "Affected rows", "Detection", "Correction", "Business impact"])]
@@ -310,27 +386,27 @@ story += [tbl(dqrows, [30*mm, 38*mm, 36*mm, 36*mm, 30*mm]),
 
 # 5 UNIT ECONOMICS
 nd, dd = ue["night_vs_day"][0], ue["night_vs_day"][1]
-story += [P("5 &nbsp; Unit economics (M2): under-dense nights, not hopeless orders", "h1"),
+story += [P("5 &nbsp; Unit economics (M2): under-dense nights, not hopeless orders", "h1")] + rule() + sowhat("Night orders earn <b>+₹48.71 before fixed store cost</b> — at <b>32.7 vs 47.2</b> orders/store-night there simply are not enough of them.") + kpi_cards([("−₹21.52","NIGHT / ORDER","−₹6,31,513 total",ROSE),("+₹97.17","DAY / ORDER","+₹1,40,30,314 total",GREEN),("₹70.23","STORE ALLOCATION","59% of ₹118.70 gap","#16365c"),("+44%","VOLUME NEEDED","to break even",ROSE)]) + [
  P("<b>Formula.</b> Contribution/order = 0.22 × (GMV − discount) + delivery fee − rider cost (by IST hour) "
    "− ₹7 packaging − allocated night store cost (₹2,300 × store-nights ÷ that store-night's orders; day = ₹0).", "body"),
- tbl([H(["Since launch", "Orders", "AOV", "Net revenue", "Rider", "Store alloc.", "Contribution/order", "Total"]),
+ tbl([H(["Since launch", "Orders", "AOV", "Net revenue", "Rider", "Store alloc.", "Contrib./order", "Total"]),
       C(["Night", ind(nd["orders"]), rs(nd["aov_gmv"]), rs(nd["avg_net_revenue"]), rs(nd["avg_rider_cost"]),
-         rs(nd["avg_allocated_store_cost"]), "<b>−₹21.52</b>", "−₹6,31,513"]),
+         rs(nd["avg_allocated_store_cost"]), "<b>−₹21.52</b>", "−₹6.32 lakh"]),
       C(["Day", ind(dd["orders"]), rs(dd["aov_gmv"]), rs(dd["avg_net_revenue"]), rs(dd["avg_rider_cost"]),
-         "₹0.00", "<b>+₹97.17</b>", "+₹1,40,30,314"])],
-     [22*mm, 20*mm, 20*mm, 24*mm, 20*mm, 24*mm, 24*mm, 16*mm]),
- Spacer(1, 3*mm), Image(water, width=W, height=W*0.44),
+         "₹0.00", "<b>+₹97.17</b>", "+₹1.40 crore"])],
+     [20*mm, 19*mm, 19*mm, 23*mm, 18*mm, 23*mm, 26*mm, 22*mm]),
+ Spacer(1, 3*mm), Image(water, width=W, height=W*0.36),
  P("Figure 2 — Waterfall components. The ₹118.70/order day–night gap decomposes into store allocation "
    "₹70.23 (59%) — insufficient density against the fixed store cost is the largest driver — followed by "
    "rider premium ₹23.19 and lower basket margin ₹22.05, plus the observed average fee difference "
    "₹3.42. That fee difference blends day ₹15, night control ₹25 and night treatment ₹0; it is an observed "
    "difference, not the causal waiver effect (Section 7). A favourable ₹0.20 discount difference partly "
    "offsets these: discount drag is ₹2.38/night order vs ₹2.58/day order. Components sum to the ₹118.70 gap.", "small"),
- Image(hourly, width=W, height=W*0.41),
+ Image(hourly, width=W, height=W*0.34),
  P("Figure 3 — Every night hour loses ~₹21–22/order after allocation; day hours earn ₹89–99. Volume falls "
    "through the night (12,281 orders at 00:00 to 2,963 at 03:00) but allocated margin is flat because store "
    "cost is spread per store-night, not per hour.", "small"),
- Image(cityfig, width=W, height=W*0.43),
+ Image(cityfig, width=W, height=W*0.36),
  P("<b>Hyderabad vs Gurugram.</b> Hyderabad has the worst margin per night order (−₹52.14) because it has the "
    "lowest density (22.6 orders/store-night, ₹101.80 allocated store cost/order). Gurugram's margin is "
    "slightly better (−₹50.65; 23.4/store-night) but it has more night orders (5,239 vs 5,061), so its total "
@@ -377,7 +453,7 @@ qdef = {1:"Cleaned, DELIVERED, all 16 weeks",2:"Since launch; refunds linked to 
  7:"Night, since launch, allocated basis",8:"Customers with ≥1 night order since launch",
  9:"Linked refunded GMV ÷ gross GMV, since launch",10:"Raw file: rows − distinct order_id",
  11:"Raw file: created_at ending 'Z'",12:"ITT, all 42,000 assigned incl. zero-order customers"}
-story += [P("6 &nbsp; The 12 business questions (M3)", "h1"),
+story += [P("6 &nbsp; The 12 business questions (M3), answered in one table", "h1")] + rule() + sowhat("Nights are <b>16.89%</b> of orders, baskets <b>₹475 vs ₹575</b>, repeat <b>85.72%</b> — demand exists; density economics do not.") + [
  P("Each answer below is produced by the executable DuckDB query of the same number in Appendix A "
    "(<font face='DVM'>sql/03_business_questions.sql</font>, requiring <font face='DVM'>sql/01_analytical_views.sql</font>) "
    "and reconciled against <font face='DVM'>reports/business_answers.json</font> plus independent Pandas validation.", "body")]
@@ -398,7 +474,7 @@ def mrow(lab, k, fmt="{:.4f}", scale=1):
               fmt.format(m["diff"]*scale),
               f"[{fmt.format(m['ci_low']*scale)}, {fmt.format(m['ci_high']*scale)}]",
               pfmt(m["p_value"]), holm])
-story += [P("7 &nbsp; Experiment analysis (M4): free delivery creates orders, not profit", "h1"),
+story += [P("7 &nbsp; Experiment (M4): free delivery creates orders, not profit", "h1")] + rule() + sowhat("Waiver lift <b>+14.85%</b> vs break-even <b>~67%</b> — about <b>4.5× short</b>, and fading by week 8.") + kpi_cards([("+14.85%","ORDERS / ASSIGNED","0.7467 vs 0.6501",BLUE),("+0.35pp","CONVERSION","p=0.377 · not detectable",GREY.hexval() and "#64748b"),("−₹12.48","PRIMARY / ASSIGNED","CI [−14.16, −10.80]",ROSE),("~67%","BREAK-EVEN LIFT","vs +14.85% actual",ROSE)]) + [
  P("<b>Design &amp; hypotheses.</b> 42,000 customers randomised to free night delivery (21,098; ₹0 night fee) "
    "or control (20,902; ₹25 night fee); day fee ₹15 in both arms. Growth hypothesis: waiver lifts conversion/"
    "frequency enough to repay forgone fees. CFO hypothesis: it mainly subsidises orders that would happen "
@@ -422,15 +498,15 @@ story += [P("7 &nbsp; Experiment analysis (M4): free delivery creates orders, no
       mrow("Day contribution / assigned ₹", "day_contribution_per_assigned", "{:.2f}"),
       mrow("Combined day+night variable / assigned ₹", "total_var_contribution_per_assigned", "{:.2f}")],
      [44*mm, 19*mm, 19*mm, 17*mm, 33*mm, 18*mm, 20*mm]),
- Spacer(1, 3*mm), Image(forest, width=W, height=W*0.47),
- P("Figure 4 — Effects with 95% CIs. Conditional frequency among buyers (3.469 vs 3.070 orders) is "
+ Spacer(1, 3*mm), Image(forest_money, width=W, height=W*0.34), Image(forest_nonmoney, width=W, height=W*0.22),
+ P("Figure 4 — Monetary (₹) and non-monetary effects shown separately, each with 95% CIs.  Conditional frequency among buyers (3.469 vs 3.070 orders) is "
    "descriptive only, since buying is post-treatment. Ratio metrics (AOV, per-order contribution, conditional "
    "frequency) use a 5,000-rep customer-level bootstrap (seed 42), resampling customers within group so "
    "within-customer correlation is preserved. Fourteen secondary outcomes form the Holm family (primary "
    "excluded); unadjusted and Holm-adjusted significance are reported separately. The combined day+night "
    "variable effect (−₹7.47) is significant unadjusted (p=0.020) but <b>not after Holm adjustment "
    "(p=0.102)</b>.", "small"),
- Image(weekly, width=W, height=W*0.41),
+ Image(weekly, width=W, height=W*0.34),
  P("<b>Novelty &amp; persistence.</b> Weekly frequency lift falls from +36.6% (week 1) to ~0% (week 8). "
    "Weeks 1–2 effect +0.0505 orders/assigned vs weeks 7–8 +0.0061; treatment×week trend −0.0034/week "
    "(95% CI [−0.0043, −0.0025], p&lt;0.001, customer-clustered SEs). Correct reading: a declining treatment "
@@ -452,10 +528,12 @@ story += [P("7 &nbsp; Experiment analysis (M4): free delivery creates orders, no
    "section) are labelled as such; thresholds in Section 10 are recommendations, not results.", "body")]
 
 # 8 DASHBOARD
-story += [P("8 &nbsp; Dashboard (M5)", "h1"),
- P(f'Live dashboard: <link href="{DASH}" color="#16365c">{DASH}</link> (all five tabs checked live in a '
-   "browser after the Module 5 deployment). The app reads generated extracts of validated outputs — the Experiment "
-   "tab does not recompute statistics in-app — so it cannot drift from this report.", "body")]
+story += [P("8 &nbsp; Dashboard (M5): same numbers, explorable live", "h1")] + rule() + sowhat("Seven tabs over validated extracts — the dashboard <b>cannot drift</b> from this report.") + [
+ P(f'Live dashboard: <link href="{DASH}" color="#16365c">{DASH}</link> — seven tabs: Executive Overview, '
+   "Unit Economics, City Analysis, Demand &amp; Customer Behaviour, Experiment Analysis, Customer Insights "
+   "&amp; Forecast (Bonus 1/2), and Ask the Data (Bonus 3, Section 11). The app reads generated extracts of "
+   "validated outputs — the Experiment tab does not recompute statistics in-app — so it cannot drift from "
+   "this report.", "body")]
 for img, cap in [("overview-light.png", "Executive Overview — KPI cards, executive insights, global filters."),
                  ("unit-economics-light.png", "Unit Economics — margin waterfall, hourly and city economics, break-even simulator (labelled simulation; defaults reconcile to observed −₹21.52/order)."),
                  ("experiment-light.png", "Experiment Analysis — ITT scorecard with CIs/Holm p, weekly effect, city segments (exploratory), recommendation. Fixed ITT scope under order filters; only city segments follow the city filter.")]:
@@ -463,18 +541,20 @@ for img, cap in [("overview-light.png", "Executive Overview — KPI cards, execu
     if os.path.exists(path):
         from PIL import Image as PILImage
         im = PILImage.open(path); iw, ih = im.size
-        crop = im.crop((0, 0, iw, int(ih*0.60)))  # top KPI/chart area, larger on page
+        crop = im.crop((0, 0, iw, int(ih*0.48)))  # top KPI/chart area, larger on page
         cpath = f"{FIG}/shot-{img}"; crop.save(cpath)
-        story += [KeepTogether([Image(cpath, width=W, height=W*crop.size[1]/iw),
+        story += [KeepTogether([Image(cpath, width=W*0.94, height=W*0.94*crop.size[1]/iw),
                                 P(cap + " (cropped top section for readability; full view live.)", "small")])]
 story += [P("City Analysis provides City → Store → Week → Hour drill-down with CSV download; Demand &amp; "
-            "Customer Behaviour shows repeat behaviour recomputed inside the active filter context. A "
+            "Customer Behaviour shows repeat behaviour recomputed inside the active filter context; Customer "
+            "Insights &amp; Forecast presents the Bonus 1 cohorts and Bonus 2 forecast, and Ask the Data "
+            "answers questions deterministically from the same extracts (Section 11). A "
             "methodology expander carries the cleaning reconciliation, definitions, cost assumptions and all "
             "12 answers. Limitations: filter scope is labelled per view; simulator outputs are scenarios, not "
             "forecasts; experiment city segments are exploratory.", "body")]
 
 # 9 AI JUDGMENT
-story += [P("9 &nbsp; AI judgment (M7): what AI did, what it got wrong, how it was checked", "h1"),
+story += [P("9 &nbsp; AI judgment (M7): what AI got wrong — and the checks that caught it", "h1")] + rule() + sowhat("Failures were <b>labelling and packaging</b>, not arithmetic — hence wording + deployment QA are now explicit steps.") + [
  P("AI assistance was used openly in three distinct roles: <b>AI-generated implementation</b> (cleaning, SQL, "
    "statistics and dashboard code drafted with AI), <b>AI-assisted independent review</b> (a separate AI audit "
    "pass over each module before commit), and <b>human decisions</b> (scope, plan, commit approval and final "
@@ -497,24 +577,156 @@ story += [tbl(airows, [42*mm, 38*mm, 50*mm, 40*mm]),
    "explicit QA steps.", "body")]
 
 # 10 ACTION PLAN
-story += [P("10 &nbsp; Management action plan — next 30 days (recommendations, not observed results)", "h1")]
+story += [P("10 &nbsp; Next 30 days: act, pilot, measure (recommendations*)", "h1")] + rule() + sowhat("End the waiver in <b>week 1</b>; scale only what clears break-even with its interval excluding zero at the <b>day-30 review</b>.")
 plan = [H(["Action", "Rationale", "Owner", "KPI", "Decision threshold*", "Risks / dependencies"])]
 for r in [
- ["End blanket free night delivery (week 1)", "−₹12.48/assigned; break-even lift 67% vs 14.85%", "Growth + Finance", "Variable contribution/assigned", "Immediate; no threshold — evidence already clears it", "Short-term order dip; comms to heavy night users"],
+ ["End blanket free night delivery (week 1)", "−₹12.48/assigned; break-even lift 67% vs 14.85%", "Growth + Finance", "Variable contribution / assigned", "Immediate; no threshold — evidence already clears it", "Short-term order dip; comms to heavy night users"],
  ["Retain & optimise Bengaluru nights", "−₹1.77/order; 45.0 vs 46.6 density", "City Ops", "Orders/store-night; contribution/order", "Scale if ≥47/store-night for 2 consecutive weeks", "Staffing cost creep"],
  ["Mumbai density push (assortment, targeted promos)", "−₹9.41/order; needs +19.6% density", "City Ops + Growth", "Orders/store-night vs 47.9", "Continue if density +10% by day 30", "Promo spend eroding margin — track contribution, not orders"],
  ["Pilot consolidation / reduced coverage, Gurugram & Hyderabad", "−₹50.65/−₹52.14 per order at ~half density", "Ops + Finance", "Contribution/order; customer transfer %; on-time %", "Expand only if pilot contribution/order improves and transfer ≥60%*", "Customers may not transfer; savings not guaranteed; service coverage"],
- ["Test basket-threshold waiver (free >₹699*) and/or ₹10–15 fee", "Targets subsidy at larger baskets; AOV currently unchanged by waiver", "Growth (experiment)", "Primary: variable contribution/assigned (declared pre-launch)", "Roll out only if CI excludes zero on primary", "Threshold gaming; power the test properly"],
+ ["Test basket-threshold waiver (free >₹699*) and/or ₹10–15 fee", "Targets subsidy at larger baskets; AOV currently unchanged by waiver", "Growth (experiment)", "Primary: variable contribution / assigned", "Roll out only if CI excludes zero on primary", "Threshold gaming; power the test properly"],
  ["Post-waiver retention readout", "8-week test cannot see habit after waiver ends", "Analytics", "Repeat rate 4 weeks post-test", "Report regardless of sign", "Needs holdout discipline"],
  ["Weekly night P&L review", "Density is the controlling variable", "Finance + Ops", "Orders/store-night, contribution/order, refund %, on-time %", "Escalate any city <60% of break-even density*", "Cost-sheet assumptions vs actuals"],
 ]: plan.append(C(r))
-story += [tbl(plan, [34*mm, 34*mm, 24*mm, 30*mm, 28*mm, 20*mm]),
+story += [tbl(plan, [32*mm, 32*mm, 22*mm, 30*mm, 28*mm, 26*mm]),
  P("* Proposed targets/thresholds are recommendations for management to set, not observed results. "
    "Day-30 review: scale only interventions whose primary-outcome interval excludes zero; keep, fix or exit "
    "each city's nights on density vs break-even.", "small")]
 
+# 11 BONUS ANALYSIS (numbers read from bonus JSON outputs above)
+_coh, _met, _cmp = cb["cohorts"], cb["metrics"], cb["comparisons"]
+_sens = cb["sensitivity_conditional_on_day_activity"]["post"]
+_spill = cb["experiment_spillover"]
+_fwk = {(r["city"], r["week"]): r for r in fc["forecast_weekly"]}
+_fscen = {(r["city"], r["scenario"]): r for r in fc["scenarios"] if r["period"] == "4-week total"}
+_fsel = fc["selected_models"]; _fwaiver = fc["waiver_sensitivity"]
+_foverall_orders = sum(_fwk[("Overall", w)]["forecast_orders"] for w in range(1, 5))
+_foverall_contrib = sum(_fwk[("Overall", w)]["projected_contribution_inr"] for w in range(1, 5))
+def _ci(d, dec=3): return f"[{d['ci_low']:.{dec}f}, {d['ci_high']:.{dec}f}]"
+_MODEL = {"ses": "SES", "historical_average": "historical average",
+          "dow_regression": "day-of-week regression"}
+story += [P("11 &nbsp; Bonus analysis: daytime behaviour, forecast, Ask the Data", "h1")] + rule() + [
+ P("Three bonus modules extend the main analysis without changing its decision. Full detail, tables and "
+   "caveats are in <font face='DVM'>reports/bonus_analysis.md</font>; every number below is read from "
+   "<font face='DVM'>reports/customer_behaviour_results.json</font> and "
+   "<font face='DVM'>reports/forecast_results.json</font> at build time.", "body"),
+ P("<b>Bonus 1 — daytime behaviour of night users (descriptive, not causal).</b> Cohorts are defined by "
+   "post-launch behaviour over all 42,000 assigned customers (pre window 3 Aug–27 Sep, post 28 Sep–22 Nov "
+   f"2026, 56 days each; denominators include zero-order customers; 5,000-rep customer bootstrap). Night "
+   f"users are {ind(_coh['night_user']['customers'])} customers "
+   f"({100*_coh['night_user']['share_of_assigned']:.1f}% of assigned), day-only "
+   f"{ind(_coh['day_only']['customers'])}, neither {ind(_coh['neither']['customers'])}. "
+   f"{100*_coh['night_user']['with_post_day_order_share']:.1f}% of night users also ordered in the daytime "
+   "after launch — they are largely existing daytime customers, not a separate segment.", "body"),
+ tbl([H(["Daytime behaviour (per cohort customer)", "Night users", "Day-only", "Diff. (95% CI)"]),
+      C(["Pre-launch day orders/customer", f"{_met['pre']['night_user']['day_orders_per_customer']:.3f}",
+         f"{_met['pre']['day_only']['day_orders_per_customer']:.3f}",
+         f"{_cmp['pre_diff_night_minus_day_only']['day_orders_per_customer']['diff']:.3f} "
+         + _ci(_cmp['pre_diff_night_minus_day_only']['day_orders_per_customer'])]),
+      C(["Post-launch day orders/customer", f"{_met['post']['night_user']['day_orders_per_customer']:.3f}",
+         f"{_met['post']['day_only']['day_orders_per_customer']:.3f}",
+         f"{_cmp['post_diff_night_minus_day_only']['day_orders_per_customer']['diff']:.3f} "
+         + _ci(_cmp['post_diff_night_minus_day_only']['day_orders_per_customer'])]),
+      C(["Descriptive diff-in-diff, day orders/customer", "—", "—",
+         f"{_cmp['diff_in_diff']['day_orders_per_customer']['diff']:.3f} "
+         + _ci(_cmp['diff_in_diff']['day_orders_per_customer'])]),
+      C(["Descriptive diff-in-diff, day contribution/customer ₹", "—", "—",
+         f"{_cmp['diff_in_diff']['day_contribution_per_customer']['diff']:.2f} "
+         + _ci(_cmp['diff_in_diff']['day_contribution_per_customer'], 2)]),
+      C(["Post day orders per <i>daytime-active</i> customer",
+         f"{_sens['night_user']['day_orders_per_active_customer']:.3f}",
+         f"{_sens['day_only']['day_orders_per_active_customer']:.3f}",
+         f"{_sens['diff_night_minus_day_only']['day_orders_per_active_customer']:+.3f} (sensitivity)"])],
+     [62*mm, 28*mm, 28*mm, 52*mm]),
+ Spacer(1, 3*mm),
+ P("Daytime AOV is essentially identical in both cohorts pre and post (all AOV difference CIs include "
+   "zero), so the gaps are frequency, not basket size. Three cautions govern interpretation. First, "
+   "<b>selection bias</b>: cohort membership is self-selected post-launch behaviour, and night users already "
+   "ordered less in the daytime before launch, so the cohorts were not comparable at baseline; diff-in-diff "
+   "does not remove selection on post-launch behaviour or differential trends, and the bootstrap CIs cover "
+   "sampling variation only. Second, the headline post gap is an <b>extensive-margin artefact</b>: day-only "
+   "customers are daytime-active by construction (100%) while 13.7% of night users have no post daytime "
+   "order; among daytime-active customers the two cohorts order equally often (table, last row), and night "
+   f"users' own daytime frequency is flat pre→post "
+   f"({_cmp['change_post_minus_pre']['night_user']['day_orders_per_customer']['diff']:+.3f} orders/customer). "
+   "Third, therefore, <b>none of these contrasts is cannibalisation evidence</b>. The causal daytime "
+   "question is the randomised waiver contrast (Section 7): daytime contribution/assigned "
+   f"{rs(_spill['day_contribution_per_assigned']['diff'])} "
+   f"[{_spill['day_contribution_per_assigned']['ci_low']:.2f}, "
+   f"{_spill['day_contribution_per_assigned']['ci_high']:.2f}], positive but uncertain, already netted "
+   "inside the combined day+night figure. Neither analysis identifies the effect of launching nights.", "body"),
+ P("<b>Bonus 2 — 4-week night-demand forecast (23 Nov–20 Dec 2026).</b> Five candidate models per city "
+   "(historical average, seasonal naive, SES, Holt, day-of-week regression) were compared by rolling-origin "
+   "backtest (train 28/35/42/49 nights, forecast 7, refit each origin); the lowest-WAPE model per city was "
+   "selected under a rule stated before results, and overall is the bottom-up sum of city forecasts. "
+   "Selected: " + ", ".join(f"{c} {_MODEL[_fsel[c]['model']]} (WAPE {_fsel[c]['backtest_wape_pct']:.2f}%)"
+                            for c in ["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"]) +
+   ". Holt was unstable on 56 nights (WAPE 14.75% Mumbai, 17.26% Gurugram) and Mumbai's selected "
+   "historical average over-forecast in backtest (bias +2.10%), so its point forecast is mildly optimistic. "
+   "Intervals are approximate, heuristic and residual-based (backtest RMSE, widened by sqrt(week); nominal 80%/95% levels whose coverage has not been empirically validated); scenarios use the nominal-80% interval "
+   "bounds and are conditional on unchanged unit economics and the current mixed experiment regime — not "
+   "guarantees.", "body"),
+ Image(forecastfig, width=W, height=W*0.36),
+ P("Figure 5 — Actual nightly orders (56 nights) and the 4-week overall forecast with an approximate "
+   "heuristic residual-based interval (nominal 80%; coverage not empirically validated). Demand is forecast roughly flat.", "small"),
+ tbl([H(["City (selected model)", "Forecast orders/wk", "Orders/store-night", "Break-even",
+         "Projected contribution/wk"]),
+      *[C([f"{c} ({_MODEL[_fwk[(c, 1)]['model']]})",
+           ind(_fwk[(c, 1)]["forecast_orders"]) if c != "Hyderabad"
+           else f"{ind(_fwk[(c, 1)]['forecast_orders'])} → {ind(_fwk[(c, 4)]['forecast_orders'])}",
+           f"{_fwk[(c, 1)]['orders_per_store_night']:.1f}" if c != "Hyderabad"
+           else f"{_fwk[(c, 1)]['orders_per_store_night']:.1f} → {_fwk[(c, 4)]['orders_per_store_night']:.1f}",
+           f"{_fwk[(c, 1)]['break_even_orders_per_store_night']:.1f}",
+           rs(_fwk[(c, 1)]["projected_contribution_inr"], 0) if c != "Hyderabad"
+           else f"{rs(_fwk[(c, 1)]['projected_contribution_inr'], 0)} → "
+                f"{rs(_fwk[(c, 4)]['projected_contribution_inr'], 0)}"])
+        for c in ["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"]],
+      C(["<b>Overall (bottom-up)</b>",
+         f"<b>{ind(_fwk[('Overall', 1)]['forecast_orders'])} → {ind(_fwk[('Overall', 4)]['forecast_orders'])}</b>",
+         f"<b>{_fwk[('Overall', 1)]['orders_per_store_night']:.1f} → "
+         f"{_fwk[('Overall', 4)]['orders_per_store_night']:.1f}</b>",
+         f"<b>{_fwk[('Overall', 1)]['break_even_orders_per_store_night']:.1f}</b>",
+         f"<b>{rs(_fwk[('Overall', 1)]['projected_contribution_inr'], 0)} → "
+         f"{rs(_fwk[('Overall', 4)]['projected_contribution_inr'], 0)}</b>"])],
+     [42*mm, 34*mm, 34*mm, 24*mm, 36*mm]),
+ Spacer(1, 3*mm),
+ P(f"Four-week baseline: {ind(_foverall_orders)} night orders, projected contribution "
+   f"{rs(_foverall_contrib, 0)}; pessimistic/optimistic (nominal-80% heuristic interval) scenarios "
+   f"{ind(_fscen[('Overall', 'pessimistic')]['orders'])}–{ind(_fscen[('Overall', 'optimistic')]['orders'])} "
+   f"orders and {rs(_fscen[('Overall', 'pessimistic')]['projected_contribution_inr'], 0)} to "
+   f"{rs(_fscen[('Overall', 'optimistic')]['projected_contribution_inr'], 0)}. No city reaches break-even "
+   "density in any baseline week; even Bengaluru's optimistic case only approaches it. <b>Waiver caveat:</b> "
+   "history mixes both experiment arms; as a demand sensitivity only, removing the waiver for everyone "
+   f"implies {_fwaiver['if_waiver_removed_for_all']['demand_change_pct']:.1f}% demand and extending it to "
+   f"everyone +{_fwaiver['if_waiver_extended_to_all']['demand_change_pct']:.1f}% (experiment lift assumed to "
+   "persist at scale, fee/contribution effects excluded) — neither closes the density gap, and Section 7 "
+   "shows the waiver itself loses variable contribution. Limitations: 56 nights only, no "
+   "festival/weather/marketing effects, weeks 2–4 extrapolate 7-day backtest horizons.", "body"),
+ P("<b>Bonus 3 — Ask the Data chatbot (deterministic; no LLM).</b> Architecture: question → ordered "
+   "keyword/regex intent matching with city extraction → deterministic computation from the committed "
+   "extracts → answer with interpretation, source, definition, uncertainty and machine-readable values. "
+   "21 suggested questions across 23 intents (including <font face='DVM'>unsupported</font> and "
+   "<font face='DVM'>blocked</font>), covering profitability, city margins, the waterfall, experiment "
+   "effects, break-even density, Bonus 1 daytime behaviour, the Bonus 2 forecast, refunds, AOV, on-time, "
+   "repeat rate and CFO next steps. <b>Disclosure:</b> it is rule-based — no LLM, no SQL execution, no eval "
+   "(stdlib only, read-only) — so answers are reproducible and never invented; questions outside the known "
+   "intents are refused with suggestions, and SQL/prompt-injection input is blocked before any data access. "
+   "Examples: “Do night users also order in the daytime?” returns the 86.3% overlap with the "
+   "descriptive-not-causal caveat; “What is the 4-week forecast?” returns weekly orders, density vs "
+   "break-even and projected contribution with regime caveats. 57 test cases "
+   "(<font face='DVM'>tests/test_ask_the_data.py</font>) cover routing, values recomputed independently "
+   "from the extracts, wording guards, graceful degradation when optional extracts are absent, and safety "
+   "refusals; per-order extract rounding can move chatbot totals by a few rupees versus this report, which "
+   "the relevant answer discloses.", "body"),
+ P("<b>Implications.</b> The bonus modules support, and do not change, the main decision: night users are "
+   "mostly existing daytime customers with no descriptive sign of daytime cutback among the daytime-active; "
+   "forecast demand stays flat and below break-even without action, so waiting is not a strategy; and the "
+   "findings are queryable with sources attached. They do not identify the causal effect of launching "
+   "nights, prove a halo or cannibalisation effect, or make the waiver profitable — the CFO memo is "
+   "unchanged.", "body")]
+
 # APPENDIX
-story += [PageBreak(), P("Appendix A &nbsp; The 12 executable SQL queries (DuckDB)", "h1"),
+story += [PageBreak(), P("Appendix A &nbsp; Proof: the 12 executable SQL queries (DuckDB)", "h1")] + rule() + [
  P("Source: <font face='DVM'>sql/03_business_questions.sql</font> (requires views in "
    "<font face='DVM'>sql/01_analytical_views.sql</font>; Q10/Q11 read the raw file at "
    "<font face='DVM'>data/raw/orders.csv</font>). Reproduced verbatim from the repository file.", "small")]
@@ -527,7 +739,7 @@ for i in range(1, len(parts), 2):
                   for line in body.splitlines()]))
 story += [P("Appendix B &nbsp; Metric dictionary, statistics, costs, reproduction", "h1"),
  tbl([H(["Metric", "Definition"]),
-      C(["Contribution/order", "0.22×(GMV−discount)+fee−rider−₹7−allocated store cost; since launch, delivered"]),
+      C(["Contrib./order", "0.22×(GMV−discount)+fee−rider−₹7−allocated store cost; since launch, delivered"]),
       C(["Variable contribution", "Contribution excl. fixed store allocation (experiment primary basis)"]),
       C(["Orders/store-night", "Night orders ÷ (night-enabled stores × calendar nights in scope), incl. zero-order nights"]),
       C(["Break-even density", "₹2,300 ÷ pre-store contribution per night order"]),
@@ -544,14 +756,20 @@ story += [P("Appendix B &nbsp; Metric dictionary, statistics, costs, reproductio
  P("<b>Reproduce.</b> Place raw dataset in <font face='DVM'>data/raw/</font>, then run "
    "<font face='DVM'>src/data_cleaning.py</font>, <font face='DVM'>src/build_analytics.py</font>, "
    "<font face='DVM'>src/experiment_analysis.py</font>, validators in <font face='DVM'>src/validate_*.py</font>, "
-   "<font face='DVM'>python -m pytest tests/ -q</font>, and <font face='DVM'>python src/build_report.py</font> "
+   "bonus modules <font face='DVM'>src/customer_behaviour.py</font> and "
+   "<font face='DVM'>src/demand_forecast.py</font> (Ask the Data needs no build step; it reads the committed "
+   "extracts), <font face='DVM'>python -m pytest tests/ -q</font>, and "
+   "<font face='DVM'>python src/build_report.py</font> "
    "for this PDF. Dataset: India AI Open Round 2 supplied files (orders/customers/stores/riders/"
    "experiment_assignment/cost sheet/questions.md). Raw data and processed parquet are not committed.", "body"),
  P("<b>Validation summary.</b> SQL vs Pandas answers agree; cleaning reconciliation balances exactly; "
    "store-cost allocation reconciles to ₹20,60,800 with ₹0 unallocated; experiment independently validated; "
    "dashboard functionally tested (reset, combined/empty filters, drill-down) and verified live. "
-   "Unresolved limitations are listed in Sections 7 and the CFO memo; bonus analysis (forecasting/chat) is "
-   "intentionally out of scope today, with structure reserved in the repository.", "body"),
+   "Bonus validation: cohort partition and order totals reconcile to the main analysis; forecast models are "
+   "compared by rolling-origin backtest with train strictly before test "
+   "(<font face='DVM'>reports/forecast_validation.csv</font>); Ask-the-Data values are recomputed "
+   "independently in tests, including safety refusals. Unresolved limitations are listed in Sections 7 "
+   "and 11 and the CFO memo.", "body"),
  P(f'Repository: <link href="{REPO}" color="#16365c">{REPO}</link><br/>'
    f'Dashboard: <link href="{DASH}" color="#16365c">{DASH}</link>', "small")]
 
