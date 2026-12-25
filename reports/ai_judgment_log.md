@@ -116,3 +116,48 @@ Decisions where the analysis, not the brief, determined the treatment:
     p-value column wrapping, chart legend overlap and screenshot aspect
     ratio. CFO memo is generated from the same source for page 2 of the
     report and the standalone one-page PDF.
+
+15. **Bonus development checks (Bonus 1: selection-bias trap).** The
+    headline post-launch daytime gap (night users 3.439 vs day-only
+    3.968 orders/customer) and the descriptive diff-in-diff (-0.253)
+    look like cannibalisation, but cohorts are defined by post-launch
+    night ordering: night users already ordered less in the daytime
+    before launch (-0.276), day-only customers are daytime-active by
+    construction (100% vs 86.3%), and among daytime-active customers
+    the post gap vanishes (3.985 vs 3.968). Wording was locked to
+    descriptive/selection language everywhere (report, dashboard
+    extract, chatbot answer); the causal daytime claim stays with the
+    randomised waiver contrast, and diff-in-diff is never labelled a
+    launch or cannibalisation effect.
+16. **Bonus development checks (Bonus 2: Holt instability, Mumbai
+    bias).** Holt trend extrapolation was unstable on 56 nights —
+    worst backtest WAPE in Mumbai (14.75%, bias -8.73%) and Gurugram
+    (17.26%, bias -9.41%) — so no city selected it and no trend-growth
+    story is told. Mumbai's selected historical average over-forecast
+    in backtest (bias +2.10%), so its point forecast is flagged as
+    mildly optimistic rather than presented as neutral. Model
+    selection used the pre-stated lowest-WAPE rule, scenarios are
+    labelled conditional on the nominal-80% heuristic interval and unchanged regime,
+    and the waiver sensitivity is demand-only, not a forecast.
+17. **Bonus development checks (Bonus 3: deterministic, not an LLM).**
+    Ask the Data is rule-based intent matching over the committed
+    extracts — no LLM, no SQL execution, no eval — and is disclosed as
+    such in the dashboard, report and README so it is not mistaken for
+    a generative chatbot. Unsupported questions are refused with
+    suggestions instead of guessed, SQL/prompt-injection input is
+    blocked before data access, and missing Bonus 1/2 extracts degrade
+    to "not yet available" rather than substituted numbers. Per-order
+    allocations in the committed extract are rounded, so chatbot
+    totals can differ from the report by a few rupees; the affected
+    answer discloses this instead of hiding it.
+
+18. **Day 6 audit corrections (labelling and presentation).** Forecast
+    intervals were relabelled everywhere (report, dashboard, chatbot,
+    docs) as approximate heuristic residual-based intervals at nominal
+    80%/95% levels whose coverage has not been empirically validated;
+    earlier wording implied validated prediction-interval coverage.
+    The mixed-unit experiment forest chart was split into monetary (₹)
+    and non-monetary panels, and table column widths/formats fixed so
+    monetary values no longer wrap mid-number. No analytical results
+    changed; the editorial redesign was not applied, per the author's
+    decision to keep the previous layout.
